@@ -50,7 +50,7 @@ With it:
 |---|---|
 | A line on the run when a request is put, passes its date, is answered, runs out of time or is called off | by itself — the bridge hears `HumanRequestPut`, `HumanRequestOverdue`, `HumanRequestAnswered`, `HumanRequestExpired`, `HumanRequestCancelled` |
 | The request, opened in place on the run's page | a contribution to `ProcessMomentPanel` |
-| `RequestSubject()` | what a run's line about a request is marked as, for an app that draws its own |
+| `RequestsOnRuns.SubjectKind()` | what a run's line about a request is marked as, for an app that draws its own |
 | Lines told again without the person, when a request is erased | by itself — the bridge hears `HumanRequestErased` |
 
 A request an agent puts — a proposal to decide, a question it asks — is told by the agent's own work on the run
@@ -82,7 +82,7 @@ osy test kits/human-requests-processes/tests --pixels   # the same in a real bro
 
 - Package: `Osysharp.HumanRequests.Processes` — arrives by itself in an app that uses both
   `Osysharp.HumanRequests@1` and `Osysharp.Processes@1`
-- Source: [`kits/human-requests-processes`](.) — `model/Bridge.osy`
+- Source: [`kits/human-requests-processes`](.) — `model/RequestOpened.osy`, `model/RequestsOnRuns.osy`
 - Uses [`Osysharp.HumanRequests`](../human-requests), [`Osysharp.Processes`](../processes) and `Osysharp.Ui`.
 
 ## Examples

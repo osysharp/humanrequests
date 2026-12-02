@@ -11,10 +11,15 @@ using Osysharp.WorkQueues;
 using Osysharp.Privacy;
 using Staffing;
 
+// The scripted provider caches nothing, and says so (`Caching`), so a call is held at its prompt's `Input`. Left
+// unsaid, it is a provider that declares no caching (`LlmCaching`), and every call is held at twice its prompt — so
+// the reader's 6000 would not hold its second answer on ANY application, where the hire means it to run out on the
+// longest alone.
 app.Llm = new LlmSetup {
   Models = [
-    new LlmModel { Name = "Small", Client = new ScriptedModel { Name = "Small" }, Model = "scripted-small",
-                   Price = new LlmPrice { Input = 1, Output = 5 }, MaxOutputTokens = 1000 },
+    new LlmModel { Name = "Small", Client = new ScriptedModel { Name = "Small", Caching = new LlmCaching { Kind = LlmCacheKind.Never } },
+                   Model = "scripted-small", Price = new LlmPrice { Input = 1, Output = 5 },
+                   MaxOutputTokens = 1000 },
   ],
   Default = "Small",
 };

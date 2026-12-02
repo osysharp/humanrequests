@@ -492,7 +492,7 @@ void the_run_of_a_hire_tells_whom_it_asked_and_who_answered_in_each_state() {
       "Ilse Varga approved “Our offer: Senior implementation consultant” after 4 days.",
     ], view.Stays[6].Moments.Select(m => m.Said).ToList());
     // A moment that is a request opens it.
-    Assert.Equal(RequestSubject(), view.Stays[6].Moments[0].SubjectKind);
+    Assert.Equal(RequestsOnRuns.SubjectKind(), view.Stays[6].Moments[0].SubjectKind);
     Assert.True(view.Cost.Known);
     Assert.True(view.Cost.Spent > 0);
   }

@@ -275,7 +275,7 @@ public class ReadTheApplications : Skill<Hire, Shortlist> {
 public class CompareTheCandidates : Skill<Hire, Comparison> {
   public override string Description => "Compare the candidates from what the hire holds, recommend one, and make the offer.";
   public override string Instructions => "Read what the hire holds before you recommend anybody. Offer within the range.";
-  public override List<ActionInfo> Tools => [Actions.Of(CandidatesInTheRunning), Actions.Of(ListItems), Actions.Of(ReadItem), Actions.Of(OfferThePlace)];
+  public override List<ActionInfo> Tools => [Actions.Of(CandidatesInTheRunning), Actions.Of(AgentFindings.ListItems), Actions.Of(AgentFindings.ReadItem), Actions.Of(OfferThePlace)];
   public override string Brief(Hire h) => $"{h.Title}, {h.SalaryFloor:0}–{h.SalaryCeiling:0} kr a month, to start by {h.StartBy}. The hire's id is {h.Id}; its job's id is {h.Job.Id}.";
   public override string Names(string action, string argument, string value) => argument == "hire" ? HireNamed(value) : argument == "candidate" ? CandidateNamed(value) : argument == "salary" ? value + " kr a month" : value;
 }
@@ -548,7 +548,7 @@ public void KeepTheDecision(Hire h, Comparison compared) {
   var offered = Hire.Single(x => x.Id == h.Id).Offered!;
   var decision = AddItem(h.Job, new NewItem { Kind = ItemKind.Decision, Key = "decision", Title = "The offer goes to " + offered.Name,
                                               Content = compared.Why, Source = new ItemSource { From = "The comparison, approved by " + h.Manager.DisplayName } });
-  MarkItemAbout(decision, Whose(offered));
+  WorkRepositoriesPersonalData.MarkItemAbout(decision, Whose(offered));
 }
 
 /// The offer, put to the candidate through a link: a yes or a no to exactly this.
@@ -613,7 +613,7 @@ public Applicant TakeApplication(Hire hire, string name, string email, string te
   UnitOfWork.Commit();
   var item = AddItem(hire.Job, new NewItem { Kind = ItemKind.Document, Key = "application-" + c.Id.ToString(), Title = "Application: " + name,
                                              Content = text, Source = new ItemSource { From = name + "'s mail" } });
-  MarkItemAbout(item, Whose(c));
+  WorkRepositoriesPersonalData.MarkItemAbout(item, Whose(c));
   return c;
 }
 
@@ -625,7 +625,7 @@ public void Assess(Applicant c, bool meets, string why, string how) {
   var item = AddItem(c.Hire.Job, new NewItem { Kind = ItemKind.Finding, Key = "assessment-" + c.Id.ToString(),
                                                Title = (meets ? "Meets what the role needs: " : "Does not meet what the role needs: ") + c.Name,
                                                Content = why, Source = new ItemSource { From = how } });
-  MarkItemAbout(item, Whose(c));
+  WorkRepositoriesPersonalData.MarkItemAbout(item, Whose(c));
 }
 
 /// A piece of an agent's work that read every application is about every candidate.
@@ -644,7 +644,7 @@ public void KeepFeedback(Guid request, RequestOutcome answer) {
   var item = AddItem(c.Hire.Job, new NewItem { Kind = ItemKind.Finding, Key = "feedback-" + c.Id.ToString(), Title = answer.ByName + " on " + c.Name,
                                                Content = said.Saw + (said.ClientReady ? " Ready for a client in the first month." : " Not ready for a client in the first month."),
                                                Source = new ItemSource { From = "An interview with " + c.Name } });
-  MarkItemAbout(item, Whose(c));
+  WorkRepositoriesPersonalData.MarkItemAbout(item, Whose(c));
 }
 
 /// A candidate says they no longer want the role: they are out of the running, and what was still asked of them is

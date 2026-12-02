@@ -1,0 +1,13 @@
+namespace Osysharp.HumanRequests.Processes;
+
+using Osysharp.HumanRequests;
+using Osysharp.Processes;
+
+/// A line of a run that is about a request opens the request in place — the question, what is known, and what came
+/// back — as whoever is looking may read it.
+[Contribution("Request")]
+component RequestOpened(string kind, Guid subject) : ProcessMomentPanel {
+  render {
+    if (kind == RequestsOnRuns.SubjectKind()) { RequestSheet(subject); }
+  }
+}

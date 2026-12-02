@@ -1,0 +1,12 @@
+# restructure.map — written by `osy restructure --apply`: old key -> new key, one line per moved declaration.
+# Read by the deploy and by repository checks that key by name. Keep it until the deployed move has passed them.
+Osysharp.HumanRequests.Processes.Answered -> Osysharp.HumanRequests.Processes.RequestsOnRuns.Answered
+Osysharp.HumanRequests.Processes.Asked -> Osysharp.HumanRequests.Processes.RequestsOnRuns.Asked
+Osysharp.HumanRequests.Processes.AskedOf -> Osysharp.HumanRequests.Processes.RequestsOnRuns.AskedOf
+Osysharp.HumanRequests.Processes.CalledOff -> Osysharp.HumanRequests.Processes.RequestsOnRuns.CalledOff
+Osysharp.HumanRequests.Processes.ItsDatePassed -> Osysharp.HumanRequests.Processes.RequestsOnRuns.ItsDatePassed
+Osysharp.HumanRequests.Processes.NamedOrSomebody -> Osysharp.HumanRequests.Processes.RequestsOnRuns.NamedOrSomebody
+Osysharp.HumanRequests.Processes.NobodyAnswered -> Osysharp.HumanRequests.Processes.RequestsOnRuns.NobodyAnswered
+Osysharp.HumanRequests.Processes.RequestSubject -> Osysharp.HumanRequests.Processes.RequestsOnRuns.SubjectKind
+Osysharp.HumanRequests.Processes.TellItWithoutThem -> Osysharp.HumanRequests.Processes.RequestsOnRuns.TellItWithoutThem
+Osysharp.HumanRequests.Processes.TellTheRun -> Osysharp.HumanRequests.Processes.RequestsOnRuns.TellTheRun
