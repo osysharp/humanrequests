@@ -9,8 +9,8 @@ app Boatyard {
   use Osysharp.WorkQueues@1;
   use Osysharp.Identity@0;
   use Osysharp.Organizations@0;
-  use Osysharp.Organizations.ServicePlans@0;
-  use Osysharp.Presence@0;
+  use Osysharp.Organizations.ServicePlans@1;
+  use Osysharp.Presence@1;
   use Osysharp.Observability;
   use Osysharp.Workflow;
   use Osysharp.ServiceHours;

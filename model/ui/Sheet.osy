@@ -129,9 +129,18 @@ public component RequestBody(RequestView view, bool withSubject = true, Action? 
       if (view.Facts.Count > 0) {
         Stack(gap: 0, borderW: 1, border: Colors.Border, rounded: Radius.Lg, bg: Colors.Surface, label: "Facts") {
           foreach (var fact in view.Facts) {
-            Row(gap: 4, px: 4, py: 3, justify: Justify.Between, align: Align.Baseline) {
-              Text(fact.Label, fontSize: FontSize.Label, color: Colors.TextMuted);
-              Text(fact.Value, fontSize: FontSize.Body, fontWeight: FontWeight.Medium, textAlign: TextAlign.Right);
+            // A short fact beside its label; a long one under it, whole, as it was written: its line breaks kept,
+            // and a long word broken where it must be rather than running off a phone's screen.
+            if (fact.Value.Length <= 40 && !fact.Value.Contains("\n")) {
+              Row(gap: 4, px: 4, py: 3, justify: Justify.Between, align: Align.Baseline) {
+                Text(fact.Label, fontSize: FontSize.Label, color: Colors.TextMuted);
+                Text(fact.Value, fontSize: FontSize.Body, fontWeight: FontWeight.Medium, textAlign: TextAlign.Right, whiteSpace: WhiteSpace.PreWrap);
+              }
+            } else {
+              Stack(gap: 1, px: 4, py: 3, label: fact.Label) {
+                Text(fact.Label, fontSize: FontSize.Label, color: Colors.TextMuted);
+                Text(fact.Value, fontSize: FontSize.Body, lineHeight: "1.5", whiteSpace: WhiteSpace.PreWrap, wordBreak: WordBreak.BreakWord);
+              }
             }
           }
         }
