@@ -360,7 +360,7 @@ void a_hire_is_carried_from_the_managers_request_to_an_accepted_offer() {
     var reading = AgentTask.Single(t => t.RunItem == hire && t.RunState == "Screening" && t.Parent == null);
     Assert.NotNull(reading.ContentErasedAt);
     Assert.True(reading.SpentMicros > 0);
-    Assert.True(VerifyTrace(reading).Intact);
+    Assert.True(reading.VerifyTrace().Intact);
     // The others are word for word as they were, and the hire goes on.
     Assert.Equal("Led the rollout of a case system for two county councils, alone on site.", Named("Ilse Varga").AssessedWhy);
     Assert.Equal(HireStage.Interviewing, h.Stage);
