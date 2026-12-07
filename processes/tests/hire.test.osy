@@ -221,7 +221,7 @@ string EverythingSaidOf(Guid hire) {
     var h = TheHire(hire);
     foreach (var i in RepositoryItem.ToList()) { all = all + i.Title + "\n"; }
     foreach (var v in RepositoryItemVersion.ToList()) { all = all + v.Content + "|" + v.Note + "|" + v.From + "\n"; }
-    foreach (var l in ActivityOf(h.Job, 500)) { all = all + l.Said + "\n"; }
+    foreach (var l in h.Job.RecentActivity(500)) { all = all + l.Said + "\n"; }
     foreach (var t in AgentTask.ToList()) { all = all + t.About + "|" + t.Outcome + "|" + (t.Result ?? "") + "\n"; }
     foreach (var a in Applicant.ToList()) { all = all + a.Name + "|" + a.Email + "|" + a.AssessedWhy + "|" + a.Availability + "\n"; }
   }
@@ -260,8 +260,8 @@ void a_hire_is_carried_from_the_managers_request_to_an_accepted_offer() {
     Assert.Equal(HireStage.Collecting, h.Stage);
     Assert.Equal("Has led a client rollout alone, for a public-sector client.", h.MustHave);
     Assert.Equal("1 June", h.StartBy);
-    Assert.Equal(CriterionState.Met, CriterionOf(h.Job, "role").State);
-    Assert.Equal(ItemOf(h.Job, "requirements")!.Id, CriterionOf(h.Job, "role").Evidence);
+    Assert.Equal(CriterionState.Met, h.Job.CriterionKeyed("role").State);
+    Assert.Equal(ItemOf(h.Job, "requirements")!.Id, h.Job.CriterionKeyed("role").Evidence);
   }
 
   // ── Wed 12 Mar. Four applications; Noor closes the list. Each is handed to the reader, all at once. ──
@@ -393,7 +393,7 @@ void a_hire_is_carried_from_the_managers_request_to_an_accepted_offer() {
   runas (Vera) {
     var h = TheHire(hire);
     Assert.Equal(HireStage.Comparing, h.Stage);
-    Assert.Equal(CriterionState.Met, CriterionOf(h.Job, "interviewed").State);
+    Assert.Equal(CriterionState.Met, h.Job.CriterionKeyed("interviewed").State);
     var proposal = Mine("Hiring");
     Assert.Equal(Osysharp.HumanRequests.RequestKind.Approval, proposal.Asks);
     Assert.Equal("Petra Olin has led the larger rollouts, and both interviewers would put her in front of a client. The top of the range.", proposal.Context);
@@ -419,7 +419,7 @@ void a_hire_is_carried_from_the_managers_request_to_an_accepted_offer() {
     Assert.Equal("The offer goes to Ilse Varga", decision.Title);
     Assert.Equal("The comparison, approved by Vera Lindqvist", CurrentOf(decision).From);
     // What done means is not met by an offer made: the job cannot be closed yet.
-    Assert.Throws<CriteriaUnmet>(() => CompleteAssignment(h.Job, "Offered."));
+    Assert.Throws<CriteriaUnmet>(() => h.Job.Complete("Offered."));
   }
 
   // ── Mon 24 Mar. Ilse says yes through her link, to exactly what was offered. ──
@@ -436,7 +436,7 @@ void a_hire_is_carried_from_the_managers_request_to_an_accepted_offer() {
     Assert.Equal("Ilse Varga joins at 66000 kr a month, starting 1 June.", h.Job.Outcome);
     Assert.Equal(3, h.Job.Criteria.Count(c => c.State == CriterionState.Met));
     // The last criterion is met by the candidate's own answer.
-    Assert.Equal(HumanRequest.Single(r => r.Title.StartsWith("Our offer")).Id, CriterionOf(h.Job, "accepted").Evidence);
+    Assert.Equal(HumanRequest.Single(r => r.Title.StartsWith("Our offer")).Id, h.Job.CriterionKeyed("accepted").Evidence);
     Assert.Equal(0, HumanRequest.Count(r => r.Status == RequestStatus.Open));
   }
 }

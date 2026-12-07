@@ -497,16 +497,16 @@ public List<Guid> AskTheInterviewers(Hire hire) {
 public Hire AskForAHire(string title, decimal floor, decimal ceiling, string asked, Person partner, List<Person> interviewers) {
   var mine = Security.CurrentUserId;
   var manager = Person.Single(p => p.Id == mine);
-  var job = OpenAssignment(new NewAssignment {
+  var job = Assignment.Open(new NewAssignment {
     Title = "Hire: " + title, Goal = "Somebody has accepted our offer for this role.",
     Scope = "This role, within the salary range the manager gave.",
     Owner = partner, Assignees = [Agents.Of<HiringCoordinator>().Actor, Agents.Of<ApplicationReader>().Actor],
     Budget = 0.20m, Process = "hiring", ProcessVersion = "1",
   });
-  AddCriterion(job, "The role is clear", key: "role");
-  AddCriterion(job, "Two candidates have been interviewed", key: "interviewed");
-  AddCriterion(job, "An offer is accepted", key: "accepted");
-  foreach (var who in interviewers) { AddParticipant(job, who, ParticipantRole.Contributor); }
+  AssignmentCriterion.Declare(job, "The role is clear", key: "role");
+  AssignmentCriterion.Declare(job, "Two candidates have been interviewed", key: "interviewed");
+  AssignmentCriterion.Declare(job, "An offer is accepted", key: "accepted");
+  foreach (var who in interviewers) { job.Involve(who, ParticipantRole.Contributor); }
   AddItem(job, new NewItem { Kind = ItemKind.Input, Key = "request", Title = "The manager's request", Content = asked,
                              Source = new ItemSource { From = manager.DisplayName } });
   // What an interviewer or a reader thought of a candidate is read by fewer people: the manager, the talent partner,
@@ -535,12 +535,12 @@ public void WithdrawTheHire(Hire hire) { Hiring.RaiseWithdraw(hire); }
 
 public void MeetRoleIsClear(Hire h) {
   var requirements = ItemOf(h.Job, "requirements");
-  if (requirements == null) { MeetCriterion(CriterionOf(h.Job, "role"), "Taken as the manager wrote it."); }
-  else { MeetWith(CriterionOf(h.Job, "role"), requirements!, "Written down from the manager's request and her answer"); }
+  if (requirements == null) { h.Job.CriterionKeyed("role").Meet("Taken as the manager wrote it."); }
+  else { MeetWith(h.Job.CriterionKeyed("role"), requirements!, "Written down from the manager's request and her answer"); }
 }
 
 public void MeetInterviewed(Hire h) {
-  MeetCriterion(CriterionOf(h.Job, "interviewed"), Interviewed(h.Id).ToString() + " candidates were interviewed, and the feedback is on file.");
+  h.Job.CriterionKeyed("interviewed").Meet(Interviewed(h.Id).ToString() + " candidates were interviewed, and the feedback is on file.");
 }
 
 /// The decision, as an item of the hire: who, at what salary, and why.
@@ -570,8 +570,8 @@ public void Accepted(Hire h, HumanRequest offer) {
   var hire = Hire.Single(x => x.Id == h.Id);
   var c = hire.Offered!;
   c.Standing = CandidateStanding.Hired;
-  MeetCriterion(CriterionOf(hire.Job, "accepted"), c.Name + " accepted the offer.", offer.Id, "HumanRequest");
-  CompleteAssignment(hire.Job, c.Name + " joins at " + hire.OfferSalary.ToString("0") + " kr a month, starting " + hire.StartBy + ".");
+  hire.Job.CriterionKeyed("accepted").Meet(c.Name + " accepted the offer.", offer.Id, "HumanRequest");
+  hire.Job.Complete(c.Name + " joins at " + hire.OfferSalary.ToString("0") + " kr a month, starting " + hire.StartBy + ".");
 }
 
 // ── what the firm hears, and sends ──────────────────────────────────────────────────────────────────────────────────
@@ -630,7 +630,7 @@ public void Assess(Applicant c, bool meets, string why, string how) {
 
 /// A piece of an agent's work that read every application is about every candidate.
 public void AboutEveryCandidate(Hire hire, Guid task) {
-  foreach (var c in Applicant.Where(x => x.Hire == hire).ToList()) { MarkAgentWorkAbout(task, Whose(c)); }
+  foreach (var c in Applicant.Where(x => x.Hire == hire).ToList()) { AgentsPersonalData.MarkAgentWorkAbout(task, Whose(c)); }
 }
 
 /// What an interviewer answered: on the candidate, and as a finding of the hire that fewer people read.
