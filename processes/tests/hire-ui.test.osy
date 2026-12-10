@@ -67,7 +67,7 @@ void the_run_page_of_a_hire_says_whom_it_asked_in_each_state() {
   var hire = TheHireUntilTheInterviews();
   TheHireFromTheInterviews(hire);
   Guid run = Guid.Empty;
-  runas (Noor) { run = ProcessRunAbout("Hiring", hire)!.Id; }
+  runas (Noor) { run = ProcessRun.ForItem("Hiring", hire)!.Id; }
 
   Ui.Viewport(1440, 900);
   Ui.SignInAs(Noor);

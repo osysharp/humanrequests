@@ -11,7 +11,7 @@ app Staffing {
   model "model/**/*.osy";
   tests "**/*.test.osy";
   use Osysharp.HumanRequests@1;
-  use Osysharp.Processes@1;
+  use Osysharp.Processes@2;
   use Osysharp.HumanRequests.Processes@2;
   use Osysharp.Agents@4;
   use Osysharp.Agents.Testing@2;
@@ -24,7 +24,7 @@ app Staffing {
   use Osysharp.WorkRepositories@1;
   use Osysharp.WorkRepositories.Agents@3;
   use Osysharp.WorkQueues@1;
-  use Osysharp.Privacy@0;
+  use Osysharp.Privacy@1;
   use Osysharp.Privacy.Agents@3;
   use Osysharp.Privacy.Assignments@2;
   use Osysharp.Privacy.WorkRepositories@2;

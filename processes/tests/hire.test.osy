@@ -179,8 +179,8 @@ void TheHireToTheProposal(Guid hire) {
   LetItGoOn(hire);
   TestClock.Advance(TimeSpan.FromDays(1));
   runas (Ruth) {
-    var r = FileRequest(Osysharp.Privacy.RequestKind.Erasure, null, "tomas@reyes.example", IdentityCheck.KnownDetails, "He wrote from the address on his application.");
-    ApproveRequest(r);
+    var r = PrivacyRequest.Open(Osysharp.Privacy.RequestKind.Erasure, null, "tomas@reyes.example", IdentityCheck.KnownDetails, "He wrote from the address on his application.");
+    r.Approve();
   }
   LetItGoOn(hire);
   // The same day Emil, who met Petra, answers.
@@ -335,8 +335,8 @@ void a_hire_is_carried_from_the_managers_request_to_an_accepted_offer() {
   Guid erasure = Guid.Empty;
   runas (Ruth) {
     Assert.Equal(0, RepositoryItem.Count());
-    var r = FileRequest(Osysharp.Privacy.RequestKind.Erasure, null, "tomas@reyes.example", IdentityCheck.KnownDetails, "He wrote from the address on his application.");
-    ApproveRequest(r);
+    var r = PrivacyRequest.Open(Osysharp.Privacy.RequestKind.Erasure, null, "tomas@reyes.example", IdentityCheck.KnownDetails, "He wrote from the address on his application.");
+    r.Approve();
     erasure = r.Id;
   }
   LetItGoOn(hire);
@@ -448,7 +448,7 @@ void the_run_of_a_hire_tells_whom_it_asked_and_who_answered_in_each_state() {
   var hire = TheHireUntilTheInterviews();
   TheHireFromTheInterviews(hire);
   runas (Noor) {
-    var view = ProcessRunOf(ProcessRunAbout("Hiring", hire)!.Id)!;
+    var view = ProcessRunView.Read(ProcessRun.ForItem("Hiring", hire)!.Id)!;
     Assert.Equal("Senior implementation consultant", view.Card.Title);
     Assert.Equal("Hiring", view.Card.Process);
     Assert.Equal(ProcessStatus.Finished, view.Card.Status);
@@ -508,12 +508,12 @@ void each_reader_of_a_hire_sees_what_is_theirs() {
   runas (Noor) {
     var h = TheHire(hire);
     job = h.Job.Id;
-    run = ProcessRunAbout("Hiring", hire)!.Id;
+    run = ProcessRun.ForItem("Hiring", hire)!.Id;
     Assert.Equal(["The manager's request", "What the role needs"], ItemsOf(h.Job, ItemKind.Input).Select(i => i.Title).ToList());
     Assert.Equal(4, ItemsOf(h.Job, ItemKind.Document).Count);
     Assert.Equal(6, ItemsOf(h.Job, ItemKind.Finding).Count);                 // four assessments, two interviews
     Assert.Equal(["The offer goes to Ilse Varga"], ItemsOf(h.Job, ItemKind.Decision).Select(i => i.Title).ToList());
-    Assert.True(ProcessRunOf(run)!.Cost.Known);
+    Assert.True(ProcessRunView.Read(run)!.Cost.Known);
     Assert.Equal(7, AgentTask.Count());
     // This app turned the filing of agents' results off (`AgentFindingsSetup.FileResults = false`): agent work on the
     // job ended done, and nothing it handed back was filed as a finding of its own.
@@ -524,7 +524,7 @@ void each_reader_of_a_hire_sees_what_is_theirs() {
   runas (Vera) {
     var h = TheHire(hire);
     Assert.Equal(6, ItemsOf(h.Job, ItemKind.Finding).Count);
-    var view = ProcessRunOf(run)!;
+    var view = ProcessRunView.Read(run)!;
     Assert.Equal("Senior implementation consultant", view.Card.Title);
     Assert.False(view.Cost.Known);
   }
@@ -535,7 +535,7 @@ void each_reader_of_a_hire_sees_what_is_theirs() {
     Assert.Equal(4, Applicant.Count());
     Assert.Equal(0, ItemsOf(Assignment.Single(a => a.Id == job), ItemKind.Finding).Count);
     Assert.Equal(4, ItemsOf(Assignment.Single(a => a.Id == job), ItemKind.Document).Count);
-    Assert.Throws<NotAuthorized>(() => ProcessRunOf(run));
+    Assert.Throws<NotAuthorized>(() => ProcessRunView.Read(run));
     Assert.Equal(0, AgentTask.Count());
     Assert.Equal(0, Requests.Mine().Count);
   }
@@ -563,7 +563,7 @@ void a_candidate_who_is_erased_is_gone_from_what_was_asked_of_him_too() {
   TheHireFromTheInterviews(hire);
   runas (Noor) {
     Assert.Equal(0, HumanRequest.Count(r => r.OutsideEmail == "tomas@reyes.example" || r.OutsideName == "Tomas Reyes" || r.SubjectLabel == "Tomas Reyes"));
-    var view = ProcessRunOf(ProcessRunAbout("Hiring", hire)!.Id)!;
+    var view = ProcessRunView.Read(ProcessRun.ForItem("Hiring", hire)!.Id)!;
     Assert.False(view.Stays[4].Moments.Any(m => m.Said.Contains("Tomas")));
     // The request is still there, called off, with what is left of it.
     var his = HumanRequest.Single(r => r.ErasedAt != null);

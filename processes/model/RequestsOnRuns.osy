@@ -29,7 +29,7 @@ public static class RequestsOnRuns {
   /// work has stopped to wait, not from the run's own body: the agent's work tells that itself.
   private static void TellTheRun(HumanRequest r, string said, ProcessNoteTone tone) {
     if (r.Run == null) { return; }
-    NoteOnProcessRun(new ProcessLine {
+    ProcessRun.Relay(new ProcessLine {
       Run = r.Run!, Workflow = r.RunWorkflow, Item = r.RunItem, Starter = r.RunStarter, State = r.RunState,
       Said = said, Tone = tone, SubjectKind = RequestsOnRuns.SubjectKind(), Subject = r.Id,
     });
@@ -47,7 +47,7 @@ public static class RequestsOnRuns {
   [On] public static void Answered(HumanRequestAnswered e) {
     var outcome = OutcomeOf(e.Request);
     var who = outcome.ByName == "" ? "Somebody" : outcome.ByName;
-    var after = outcome.At == null ? "" : " after " + Lasting(outcome.At! - e.Request.ArrivedAt);
+    var after = outcome.At == null ? "" : " after " + ProcessWords.Lasting(outcome.At! - e.Request.ArrivedAt);
     var said = outcome.Approved ? $"{who} approved “{e.Request.Title}”{after}."
              : outcome.Rejected ? $"{who} did not approve “{e.Request.Title}”{after}" + (outcome.Comment == "" ? "." : ": " + outcome.Comment)
              : $"{who} answered “{e.Request.Title}”{after}.";
@@ -58,7 +58,7 @@ public static class RequestsOnRuns {
   /// what became of it, and nothing of whom.
   [On] public static void TellItWithoutThem(HumanRequestErased e) {
     if (e.Request.Run == null) { return; }
-    RetellProcessLines(SubjectKind(), e.Request.Id, "Somebody was asked something here who has since asked to be erased.");
+    ProcessNote.Retell(SubjectKind(), e.Request.Id, "Somebody was asked something here who has since asked to be erased.");
   }
 
   [On] public static void NobodyAnswered(HumanRequestExpired e) {

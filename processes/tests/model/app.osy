@@ -320,14 +320,14 @@ workflow Hiring {
       // coordinator asks, it asks her.
       var role = await AssignedWork.Do(this.Item.Job, Agents.Of<HiringCoordinator>().For(this.Item), new ClarifyTheRole(), this.Item,
                                        key: "clarify", about: "What the role needs: " + this.Item.Title);
-      if (!role.Done) { Processes.Problem("The role could not be clarified by the coordinator: " + role.Problem + " Applications are taken on the manager's request as it stands."); }
+      if (!role.Done) { ThisRun.Problem("The role could not be clarified by the coordinator: " + role.Problem + " Applications are taken on the manager's request as it stands."); }
       MeetRoleIsClear(this.Item);
       goto Collecting;
     }
   }
   state Collecting {
     subscribe CloseApplications();
-    enter { Processes.Waiting("Taking applications until the talent partner closes the list."); }
+    enter { ThisRun.Waiting("Taking applications until the talent partner closes the list."); }
     on CloseApplications { goto Screening; }
   }
   state Screening {
@@ -339,7 +339,7 @@ workflow Hiring {
       AboutEveryCandidate(this.Item, read.Task);
       if (NotYetRead(this.Item.Id) > 0) {
         // An application no agent read is not an application nobody reads.
-        Processes.Problem(NotYetRead(this.Item.Id).ToString() + " of the applications could not be read by the agents, so the talent partner reads them by hand.");
+        ThisRun.Problem(NotYetRead(this.Item.Id).ToString() + " of the applications could not be read by the agents, so the talent partner reads them by hand.");
         goto ByHand;
       }
       goto Interviewing;
@@ -347,7 +347,7 @@ workflow Hiring {
   }
   state ByHand {
     subscribe ReadByHand();
-    enter { Processes.Waiting("Waiting for the talent partner to read what the agents could not."); }
+    enter { ThisRun.Waiting("Waiting for the talent partner to read what the agents could not."); }
     on ReadByHand { goto Interviewing; }
   }
   state Interviewing {

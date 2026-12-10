@@ -4,7 +4,7 @@ What a business process asks of people — told on the process's own run.
 
 ```osy
 use Osysharp.HumanRequests@1;
-use Osysharp.Processes@1;         // …and this bridge is there: nothing to wire.
+use Osysharp.Processes@2;         // …and this bridge is there: nothing to wire.
 
 workflow Hiring {
   Tracks = Hire.Stage; Initial = Interviewing;
@@ -81,7 +81,7 @@ osy test kits/human-requests-processes/tests --pixels   # the same in a real bro
 ## Source and package
 
 - Package: `Osysharp.HumanRequests.Processes` — arrives by itself in an app that uses both
-  `Osysharp.HumanRequests@1` and `Osysharp.Processes@1`
+  `Osysharp.HumanRequests@1` and `Osysharp.Processes@2`
 - Source: [`kits/human-requests-processes`](.) — `model/RequestOpened.osy`, `model/RequestsOnRuns.osy`
 - Uses [`Osysharp.HumanRequests`](../human-requests), [`Osysharp.Processes`](../processes) and `Osysharp.Ui`.
 
@@ -116,7 +116,7 @@ void a_candidate_who_is_erased_is_gone_from_what_was_asked_of_him_too() {
   TheHireFromTheInterviews(hire);
   runas (Noor) {
     Assert.Equal(0, HumanRequest.Count(r => r.OutsideEmail == "tomas@reyes.example" || r.OutsideName == "Tomas Reyes" || r.SubjectLabel == "Tomas Reyes"));
-    var view = ProcessRunOf(ProcessRunAbout("Hiring", hire)!.Id)!;
+    var view = ProcessRunView.Read(ProcessRun.ForItem("Hiring", hire)!.Id)!;
     Assert.False(view.Stays[4].Moments.Any(m => m.Said.Contains("Tomas")));
     // The request is still there, called off, with what is left of it.
     var his = HumanRequest.Single(r => r.ErasedAt != null);
