@@ -261,7 +261,7 @@ void a_hire_is_carried_from_the_managers_request_to_an_accepted_offer() {
     Assert.Equal("Has led a client rollout alone, for a public-sector client.", h.MustHave);
     Assert.Equal("1 June", h.StartBy);
     Assert.Equal(CriterionState.Met, h.Job.CriterionKeyed("role").State);
-    Assert.Equal(ItemOf(h.Job, "requirements")!.Id, h.Job.CriterionKeyed("role").Evidence);
+    Assert.Equal(RepositoryItem.Keyed(h.Job, "requirements")!.Id, h.Job.CriterionKeyed("role").Evidence);
   }
 
   // ── Wed 12 Mar. Four applications; Noor closes the list. Each is handed to the reader, all at once. ──
@@ -293,7 +293,7 @@ void a_hire_is_carried_from_the_managers_request_to_an_accepted_offer() {
     Assert.False(Named("Jonah Wicks").Meets);
     Assert.False(Named("Petra Olin").Assessed);
     // What an agent hands back is not filed by itself here: the three findings are the three assessments.
-    Assert.Equal(3, ItemsOf(TheHire(hire).Job, ItemKind.Finding).Count);
+    Assert.Equal(3, RepositoryItem.ForAssignment(TheHire(hire).Job, ItemKind.Finding).Count);
   }
 
   // ── Thu 13 Mar. Noor reads the one by hand. Three candidates are asked, each through a link of their own. ──
@@ -304,7 +304,7 @@ void a_hire_is_carried_from_the_managers_request_to_an_accepted_offer() {
     Assert.Equal(HireStage.Interviewing, StageOf(hire));
     Assert.Equal(CandidateStanding.Declined, Named("Jonah Wicks").Standing);
     Assert.Equal(["ilse@varga.example", "petra@olin.example", "tomas@reyes.example"], Heard.Where(x => x.What == "mailed").ToList().Select(x => x.To).OrderBy(x => x).ToList());
-    Assert.Equal("Read by hand by Noor Haddad", CurrentOf(ItemOf(TheHire(hire).Job, "assessment-" + Named("Petra Olin").Id.ToString())!).From);
+    Assert.Equal("Read by hand by Noor Haddad", RepositoryItem.Keyed(TheHire(hire).Job, "assessment-" + Named("Petra Olin").Id.ToString())!.StandingVersion().From);
   }
 
   // ── Fri 14 Mar, Sat 15 Mar. Two answer. Nobody is asked for feedback until all three have. ──
@@ -355,8 +355,8 @@ void a_hire_is_carried_from_the_managers_request_to_an_accepted_offer() {
     // assessment, that the applications were read, what that cost — and the record of it still checks.
     Assert.Equal(1, Applicant.Count(a => a.Name == "A candidate who asked to be erased" && a.Standing == CandidateStanding.Withdrawn));
     var h = TheHire(hire);
-    Assert.Equal(1, ItemsOf(h.Job, ItemKind.Document).Count(i => i.Title == "Document (erased)"));
-    Assert.Equal(1, ItemsOf(h.Job, ItemKind.Finding).Count(i => i.Title == "Finding (erased)"));
+    Assert.Equal(1, RepositoryItem.ForAssignment(h.Job, ItemKind.Document).Count(i => i.Title == "Document (erased)"));
+    Assert.Equal(1, RepositoryItem.ForAssignment(h.Job, ItemKind.Finding).Count(i => i.Title == "Finding (erased)"));
     var reading = AgentTask.Single(t => t.RunItem == hire && t.RunState == "Screening" && t.Parent == null);
     Assert.NotNull(reading.ContentErasedAt);
     Assert.True(reading.SpentMicros > 0);
@@ -415,9 +415,9 @@ void a_hire_is_carried_from_the_managers_request_to_an_accepted_offer() {
     Assert.Equal(HireStage.Offering, h.Stage);
     Assert.Equal("Ilse Varga", h.Offered!.Name);
     Assert.Equal(66000, h.OfferSalary);
-    var decision = ItemOf(h.Job, "decision")!;
+    var decision = RepositoryItem.Keyed(h.Job, "decision")!;
     Assert.Equal("The offer goes to Ilse Varga", decision.Title);
-    Assert.Equal("The comparison, approved by Vera Lindqvist", CurrentOf(decision).From);
+    Assert.Equal("The comparison, approved by Vera Lindqvist", decision.StandingVersion().From);
     // What done means is not met by an offer made: the job cannot be closed yet.
     Assert.Throws<CriteriaUnmet>(() => h.Job.Complete("Offered."));
   }
@@ -509,10 +509,10 @@ void each_reader_of_a_hire_sees_what_is_theirs() {
     var h = TheHire(hire);
     job = h.Job.Id;
     run = ProcessRun.ForItem("Hiring", hire)!.Id;
-    Assert.Equal(["The manager's request", "What the role needs"], ItemsOf(h.Job, ItemKind.Input).Select(i => i.Title).ToList());
-    Assert.Equal(4, ItemsOf(h.Job, ItemKind.Document).Count);
-    Assert.Equal(6, ItemsOf(h.Job, ItemKind.Finding).Count);                 // four assessments, two interviews
-    Assert.Equal(["The offer goes to Ilse Varga"], ItemsOf(h.Job, ItemKind.Decision).Select(i => i.Title).ToList());
+    Assert.Equal(["The manager's request", "What the role needs"], RepositoryItem.ForAssignment(h.Job, ItemKind.Input).Select(i => i.Title).ToList());
+    Assert.Equal(4, RepositoryItem.ForAssignment(h.Job, ItemKind.Document).Count);
+    Assert.Equal(6, RepositoryItem.ForAssignment(h.Job, ItemKind.Finding).Count);                 // four assessments, two interviews
+    Assert.Equal(["The offer goes to Ilse Varga"], RepositoryItem.ForAssignment(h.Job, ItemKind.Decision).Select(i => i.Title).ToList());
     Assert.True(ProcessRunView.Read(run)!.Cost.Known);
     Assert.Equal(7, AgentTask.Count());
     // This app turned the filing of agents' results off (`AgentFindingsSetup.FileResults = false`): agent work on the
@@ -523,7 +523,7 @@ void each_reader_of_a_hire_sees_what_is_theirs() {
   // The manager: her hire, its run, and what was thought of each candidate — and not what the models cost.
   runas (Vera) {
     var h = TheHire(hire);
-    Assert.Equal(6, ItemsOf(h.Job, ItemKind.Finding).Count);
+    Assert.Equal(6, RepositoryItem.ForAssignment(h.Job, ItemKind.Finding).Count);
     var view = ProcessRunView.Read(run)!;
     Assert.Equal("Senior implementation consultant", view.Card.Title);
     Assert.False(view.Cost.Known);
@@ -533,8 +533,8 @@ void each_reader_of_a_hire_sees_what_is_theirs() {
   runas (Emil) {
     Assert.Equal(1, Hire.Count());
     Assert.Equal(4, Applicant.Count());
-    Assert.Equal(0, ItemsOf(Assignment.Single(a => a.Id == job), ItemKind.Finding).Count);
-    Assert.Equal(4, ItemsOf(Assignment.Single(a => a.Id == job), ItemKind.Document).Count);
+    Assert.Equal(0, RepositoryItem.ForAssignment(Assignment.Single(a => a.Id == job), ItemKind.Finding).Count);
+    Assert.Equal(4, RepositoryItem.ForAssignment(Assignment.Single(a => a.Id == job), ItemKind.Document).Count);
     Assert.Throws<NotAuthorized>(() => ProcessRunView.Read(run));
     Assert.Equal(0, AgentTask.Count());
     Assert.Equal(0, Requests.Mine().Count);

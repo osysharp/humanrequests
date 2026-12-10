@@ -21,7 +21,7 @@ app Staffing {
   use Osysharp.Assignments@3;
   use Osysharp.Assignments.Agents@3;
   use Osysharp.Assignments.WorkQueues@2;
-  use Osysharp.WorkRepositories@1;
+  use Osysharp.WorkRepositories@2;
   use Osysharp.WorkRepositories.Agents@3;
   use Osysharp.WorkQueues@1;
   use Osysharp.Privacy@1;

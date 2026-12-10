@@ -170,7 +170,7 @@ public class InterviewFeedback {
 public string WriteRequirements(Hire hire, string mustHave, string startBy) {
   hire.MustHave = mustHave;
   hire.StartBy = startBy;
-  AddItem(hire.Job, new NewItem { Kind = ItemKind.Input, Key = "requirements", Title = "What the role needs",
+  RepositoryItem.Keep(hire.Job, new NewItem { Kind = ItemKind.Input, Key = "requirements", Title = "What the role needs",
                                   Content = $"{mustHave} Start by {startBy}. {hire.SalaryFloor:0}–{hire.SalaryCeiling:0} kr a month.",
                                   Source = new ItemSource { From = "The manager's request and her answer" } });
   return "Written down.";
@@ -179,8 +179,8 @@ public string WriteRequirements(Hire hire, string mustHave, string startBy) {
 /// What a candidate sent in.
 [Action("Read the application", Query)]
 public string ReadApplication(Applicant candidate) {
-  var item = ItemOf(candidate.Hire.Job, "application-" + candidate.Id.ToString());
-  return item == null ? "No application is on file." : CurrentOf(item!).Content;
+  var item = RepositoryItem.Keyed(candidate.Hire.Job, "application-" + candidate.Id.ToString());
+  return item == null ? "No application is on file." : item!.StandingVersion().Content;
 }
 
 /// Record how an application stands against what the role needs.
@@ -507,13 +507,13 @@ public Hire AskForAHire(string title, decimal floor, decimal ceiling, string ask
   AssignmentCriterion.Declare(job, "Two candidates have been interviewed", key: "interviewed");
   AssignmentCriterion.Declare(job, "An offer is accepted", key: "accepted");
   foreach (var who in interviewers) { job.Involve(who, ParticipantRole.Contributor); }
-  AddItem(job, new NewItem { Kind = ItemKind.Input, Key = "request", Title = "The manager's request", Content = asked,
+  RepositoryItem.Keep(job, new NewItem { Kind = ItemKind.Input, Key = "request", Title = "The manager's request", Content = asked,
                              Source = new ItemSource { From = manager.DisplayName } });
   // What an interviewer or a reader thought of a candidate is read by fewer people: the manager, the talent partner,
   // and the coordinator's own account, which compares the candidates from it.
-  OpenKindTo(job, ItemKind.Finding, manager);
-  OpenKindTo(job, ItemKind.Finding, partner);
-  OpenKindTo(job, ItemKind.Finding, Agents.Of<HiringCoordinator>().Actor);
+  RepositoryShare.OpenKind(job, ItemKind.Finding, manager);
+  RepositoryShare.OpenKind(job, ItemKind.Finding, partner);
+  RepositoryShare.OpenKind(job, ItemKind.Finding, Agents.Of<HiringCoordinator>().Actor);
   var hire = new Hire { Title = title, Manager = manager, Partner = partner, Job = job, SalaryFloor = floor, SalaryCeiling = ceiling, Asked = asked };
   UnitOfWork.Commit();
   Workflow.Run(hire);
@@ -534,9 +534,9 @@ public void ReadByHandAs(Applicant candidate, bool meets, string why) {
 public void WithdrawTheHire(Hire hire) { Hiring.RaiseWithdraw(hire); }
 
 public void MeetRoleIsClear(Hire h) {
-  var requirements = ItemOf(h.Job, "requirements");
+  var requirements = RepositoryItem.Keyed(h.Job, "requirements");
   if (requirements == null) { h.Job.CriterionKeyed("role").Meet("Taken as the manager wrote it."); }
-  else { MeetWith(h.Job.CriterionKeyed("role"), requirements!, "Written down from the manager's request and her answer"); }
+  else { RepositoryItem.MeetCriterion(h.Job.CriterionKeyed("role"), requirements!, "Written down from the manager's request and her answer"); }
 }
 
 public void MeetInterviewed(Hire h) {
@@ -546,7 +546,7 @@ public void MeetInterviewed(Hire h) {
 /// The decision, as an item of the hire: who, at what salary, and why.
 public void KeepTheDecision(Hire h, Comparison compared) {
   var offered = Hire.Single(x => x.Id == h.Id).Offered!;
-  var decision = AddItem(h.Job, new NewItem { Kind = ItemKind.Decision, Key = "decision", Title = "The offer goes to " + offered.Name,
+  var decision = RepositoryItem.Keep(h.Job, new NewItem { Kind = ItemKind.Decision, Key = "decision", Title = "The offer goes to " + offered.Name,
                                               Content = compared.Why, Source = new ItemSource { From = "The comparison, approved by " + h.Manager.DisplayName } });
   WorkRepositoriesPersonalData.MarkItemAbout(decision, Whose(offered));
 }
@@ -611,7 +611,7 @@ public DataSubject Whose(Applicant c) { return new DataSubject { Emails = [c.Ema
 public Applicant TakeApplication(Hire hire, string name, string email, string text) {
   var c = new Applicant { Hire = hire, Name = name, Email = email };
   UnitOfWork.Commit();
-  var item = AddItem(hire.Job, new NewItem { Kind = ItemKind.Document, Key = "application-" + c.Id.ToString(), Title = "Application: " + name,
+  var item = RepositoryItem.Keep(hire.Job, new NewItem { Kind = ItemKind.Document, Key = "application-" + c.Id.ToString(), Title = "Application: " + name,
                                              Content = text, Source = new ItemSource { From = name + "'s mail" } });
   WorkRepositoriesPersonalData.MarkItemAbout(item, Whose(c));
   return c;
@@ -622,7 +622,7 @@ public void Assess(Applicant c, bool meets, string why, string how) {
   c.Assessed = true;
   c.Meets = meets;
   c.AssessedWhy = why;
-  var item = AddItem(c.Hire.Job, new NewItem { Kind = ItemKind.Finding, Key = "assessment-" + c.Id.ToString(),
+  var item = RepositoryItem.Keep(c.Hire.Job, new NewItem { Kind = ItemKind.Finding, Key = "assessment-" + c.Id.ToString(),
                                                Title = (meets ? "Meets what the role needs: " : "Does not meet what the role needs: ") + c.Name,
                                                Content = why, Source = new ItemSource { From = how } });
   WorkRepositoriesPersonalData.MarkItemAbout(item, Whose(c));
@@ -641,7 +641,7 @@ public void KeepFeedback(Guid request, RequestOutcome answer) {
   var said = answer.As<InterviewFeedback>();
   c.Interviewed = true;
   c.ClientReady = said.ClientReady;
-  var item = AddItem(c.Hire.Job, new NewItem { Kind = ItemKind.Finding, Key = "feedback-" + c.Id.ToString(), Title = answer.ByName + " on " + c.Name,
+  var item = RepositoryItem.Keep(c.Hire.Job, new NewItem { Kind = ItemKind.Finding, Key = "feedback-" + c.Id.ToString(), Title = answer.ByName + " on " + c.Name,
                                                Content = said.Saw + (said.ClientReady ? " Ready for a client in the first month." : " Not ready for a client in the first month."),
                                                Source = new ItemSource { From = "An interview with " + c.Name } });
   WorkRepositoriesPersonalData.MarkItemAbout(item, Whose(c));
