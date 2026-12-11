@@ -227,15 +227,15 @@ public entity HumanRequest : WorkItem {
       to = this.EscalateTo;
       this.EscalatedTo = to;
       // Theirs in the inbox too, when they may hold it there.
-      AddressWork(this, to!);
+      WorkHolding.AddressWork(this, to!);
     }
     Raise(new HumanRequestOverdue { Request = this, EscalatedTo = to });
   }
 
   /// The request has closed: the inbox's item is done (or cancelled), and whatever waited for the answer goes on.
   internal void CloseItem(string? cancelledWhy) {
-    if (cancelledWhy == null) { WorkDone(this); CloseWork(this); }
-    else { CancelWork(this, cancelledWhy!); }
+    if (cancelledWhy == null) { this.FinishWork(); this.CloseWork(); }
+    else { this.CancelWork(cancelledWhy!); }
     foreach (var wait in RequestWait.Where(w => w.Request == this && w.Held && w.Status == WaitStatus.Pending).Take(1).ToList()) {
       RequestWaitFlow.RaiseRelease(wait);
     }
@@ -277,7 +277,7 @@ public workflow RequestFlow {
   on Retime(string why) {
     // The inbox's date for the item moves with the request's own.
     var due = this.Item.AnswerWithin == null ? null : this.Item.CountDue();
-    if (due != null) { MoveDue(this.Item, due!.Value, why); }
+    if (due != null) { WorkHolding.MoveDue(this.Item, due!.Value, why); }
     Workflow.Retarget();
     Raise(new HumanRequestRetimed { Request = this.Item, Why = why });
   }

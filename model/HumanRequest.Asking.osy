@@ -108,7 +108,7 @@ partial entity HumanRequest {
       request.WaitingLabel = Clip(ask.WaitingWork!.Label, 300);
     }
     if (queueName != "") {
-      var queue = QueueNamed(queueName);
+      var queue = WorkDesk.QueueNamed(queueName);
       if (queue == null) { throw new ValidationException($"There is no work queue called “{queueName}”. An inbox admin makes one, or leave `Queue` out for the default."); }
       request.Queue = queue;
     }
