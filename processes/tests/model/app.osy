@@ -587,7 +587,7 @@ entity Heard {
 
 /// The mail the firm "sends": the link for somebody with no account, by who it was sent to.
 [On] void MailTheLink(HumanRequestPut e) {
-  if (e.Request.OutsideEmail != "") { new Heard { What = "mailed", To = e.Request.OutsideEmail, Title = e.Request.Title, About = AnswerLinkFor(e.Request) }; }
+  if (e.Request.OutsideEmail != "") { new Heard { What = "mailed", To = e.Request.OutsideEmail, Title = e.Request.Title, About = e.Request.NewAnswerLink() }; }
 }
 
 [AuthMethod]
@@ -653,7 +653,7 @@ public void CandidateWithdraws(Applicant c) {
   c.Standing = CandidateStanding.Withdrawn;
   UnitOfWork.Commit();
   foreach (var r in HumanRequest.Where(x => x.SubjectId == c.Id && x.Status == RequestStatus.Open).ToList()) {
-    CancelRequest(r, "The candidate withdrew.");
+    r.CallOff("The candidate withdrew.");
   }
 }
 

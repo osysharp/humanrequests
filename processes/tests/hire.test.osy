@@ -133,7 +133,7 @@ Guid TheHireUntilTheInterviews() {
 
   // Tue 4 Mar: Vera answers what the coordinator asked.
   TestClock.Advance(TimeSpan.FromDays(1));
-  runas (Vera) { AnswerRequest(Requests.Mine().Single(), RequestAnswer.Say("Yes, public sector. They should start by 1 June.")); }
+  runas (Vera) { Requests.Mine().Single().Answer(RequestAnswer.Say("Yes, public sector. They should start by 1 June.")); }
   LetItGoOn(hire);
 
   // 5–11 Mar: four applications. Wed 12 Mar: Noor closes the list.
@@ -167,10 +167,10 @@ void TheHireFromTheInterviews(Guid hire) {
 void TheHireToTheProposal(Guid hire) {
   // Fri 14 Mar: Ilse answers through her link. Sat 15 Mar: Petra does.
   TestClock.Advance(TimeSpan.FromDays(1));
-  AnswerByLink(AnswerLink.From(LinkMailedTo("ilse@varga.example", "When could you")), new RequestAnswer { Values = new Dictionary<string, string> { ["CouldMeet"] = "Tuesday or Wednesday afternoon", ["CanStart"] = "April" } }, "Ilse Varga");
+  HumanRequest.AnswerByLink(AnswerLink.From(LinkMailedTo("ilse@varga.example", "When could you")), new RequestAnswer { Values = new Dictionary<string, string> { ["CouldMeet"] = "Tuesday or Wednesday afternoon", ["CanStart"] = "April" } }, "Ilse Varga");
   LetItGoOn(hire);
   TestClock.Advance(TimeSpan.FromDays(1));
-  AnswerByLink(AnswerLink.From(LinkMailedTo("petra@olin.example", "When could you")), new RequestAnswer { Values = new Dictionary<string, string> { ["CouldMeet"] = "Any morning next week", ["CanStart"] = "August" } }, "Petra Olin");
+  HumanRequest.AnswerByLink(AnswerLink.From(LinkMailedTo("petra@olin.example", "When could you")), new RequestAnswer { Values = new Dictionary<string, string> { ["CouldMeet"] = "Any morning next week", ["CanStart"] = "August" } }, "Petra Olin");
   LetItGoOn(hire);
 
   // Mon 17 Mar: Tomas has taken another job. Tue 18 Mar: he is erased.
@@ -185,7 +185,7 @@ void TheHireToTheProposal(Guid hire) {
   LetItGoOn(hire);
   // The same day Emil, who met Petra, answers.
   runas (Emil) {
-    AnswerRequest(Mine("Your feedback on Petra Olin"), RequestAnswer.Of(new InterviewFeedback { ClientReady = true, Saw = "Calm, exact, and has done this many times." }));
+    Mine("Your feedback on Petra Olin").Answer(RequestAnswer.Of(new InterviewFeedback { ClientReady = true, Saw = "Calm, exact, and has done this many times." }));
   }
   LetItGoOn(hire);
 
@@ -194,7 +194,7 @@ void TheHireToTheProposal(Guid hire) {
   LetItGoOn(hire);
   TestClock.Advance(TimeSpan.FromDays(1));
   runas (Emil) {
-    AnswerRequest(Mine("Your feedback on Ilse Varga"), RequestAnswer.Of(new InterviewFeedback { ClientReady = true, Saw = "Clear with a client, and honest about what she has not done." }));
+    Mine("Your feedback on Ilse Varga").Answer(RequestAnswer.Of(new InterviewFeedback { ClientReady = true, Saw = "Clear with a client, and honest about what she has not done." }));
   }
   LetItGoOn(hire);
 }
@@ -202,14 +202,14 @@ void TheHireToTheProposal(Guid hire) {
 /// From the first offer proposed to the candidate's yes.
 void TheHireFromTheProposal(Guid hire) {
   // The coordinator compares; Vera says no to the first offer and yes to the second.
-  runas (Vera) { AnswerRequest(Mine("Hiring"), RequestAnswer.Reject("Petra cannot start before August. We need somebody by 1 June.")); }
+  runas (Vera) { Mine("Hiring").Answer(RequestAnswer.Reject("Petra cannot start before August. We need somebody by 1 June.")); }
   LetItGoOn(hire);
-  runas (Vera) { AnswerRequest(Mine("Hiring"), RequestAnswer.Approve()); }
+  runas (Vera) { Mine("Hiring").Answer(RequestAnswer.Approve()); }
   LetItGoOn(hire);
 
   // Mon 24 Mar: Ilse accepts.
   TestClock.Advance(TimeSpan.FromDays(4));
-  AnswerByLink(AnswerLink.From(LinkMailedTo("ilse@varga.example", "Our offer")), RequestAnswer.Approve(), "Ilse Varga");
+  HumanRequest.AnswerByLink(AnswerLink.From(LinkMailedTo("ilse@varga.example", "Our offer")), RequestAnswer.Approve(), "Ilse Varga");
   LetItGoOn(hire);
 }
 
@@ -253,7 +253,7 @@ void a_hire_is_carried_from_the_managers_request_to_an_accepted_offer() {
 
   // ── Tue 4 Mar. She answers; the requirements are written down, and the first thing "done" means is met by them. ──
   TestClock.Advance(TimeSpan.FromDays(1));
-  runas (Vera) { AnswerRequest(Requests.Mine().Single(), RequestAnswer.Say("Yes, public sector. They should start by 1 June.")); }
+  runas (Vera) { Requests.Mine().Single().Answer(RequestAnswer.Say("Yes, public sector. They should start by 1 June.")); }
   LetItGoOn(hire);
   runas (Noor) {
     var h = TheHire(hire);
@@ -309,10 +309,10 @@ void a_hire_is_carried_from_the_managers_request_to_an_accepted_offer() {
 
   // ── Fri 14 Mar, Sat 15 Mar. Two answer. Nobody is asked for feedback until all three have. ──
   TestClock.Advance(TimeSpan.FromDays(1));
-  AnswerByLink(AnswerLink.From(LinkMailedTo("ilse@varga.example", "When could you")), new RequestAnswer { Values = new Dictionary<string, string> { ["CouldMeet"] = "Tuesday or Wednesday afternoon", ["CanStart"] = "April" } }, "Ilse Varga");
+  HumanRequest.AnswerByLink(AnswerLink.From(LinkMailedTo("ilse@varga.example", "When could you")), new RequestAnswer { Values = new Dictionary<string, string> { ["CouldMeet"] = "Tuesday or Wednesday afternoon", ["CanStart"] = "April" } }, "Ilse Varga");
   LetItGoOn(hire);
   TestClock.Advance(TimeSpan.FromDays(1));
-  AnswerByLink(AnswerLink.From(LinkMailedTo("petra@olin.example", "When could you")), new RequestAnswer { Values = new Dictionary<string, string> { ["CouldMeet"] = "Any morning next week", ["CanStart"] = "August" } }, "Petra Olin");
+  HumanRequest.AnswerByLink(AnswerLink.From(LinkMailedTo("petra@olin.example", "When could you")), new RequestAnswer { Values = new Dictionary<string, string> { ["CouldMeet"] = "Any morning next week", ["CanStart"] = "August" } }, "Petra Olin");
   LetItGoOn(hire);
   runas (Noor) {
     Assert.Equal("April", Named("Ilse Varga").CanStart);
@@ -370,7 +370,7 @@ void a_hire_is_carried_from_the_managers_request_to_an_accepted_offer() {
   runas (Emil) {
     var mine = Mine("Your feedback on Petra Olin");
     Assert.Equal(Osysharp.HumanRequests.RequestKind.Information, mine.Asks);
-    AnswerRequest(mine, RequestAnswer.Of(new InterviewFeedback { ClientReady = true, Saw = "Calm, exact, and has done this many times." }));
+    mine.Answer(RequestAnswer.Of(new InterviewFeedback { ClientReady = true, Saw = "Calm, exact, and has done this many times." }));
   }
   LetItGoOn(hire);
 
@@ -385,7 +385,7 @@ void a_hire_is_carried_from_the_managers_request_to_an_accepted_offer() {
   }
   TestClock.Advance(TimeSpan.FromDays(1));
   runas (Emil) {
-    AnswerRequest(Mine("Your feedback on Ilse Varga"), RequestAnswer.Of(new InterviewFeedback { ClientReady = true, Saw = "Clear with a client, and honest about what she has not done." }));
+    Mine("Your feedback on Ilse Varga").Answer(RequestAnswer.Of(new InterviewFeedback { ClientReady = true, Saw = "Clear with a client, and honest about what she has not done." }));
   }
   LetItGoOn(hire);
 
@@ -399,7 +399,7 @@ void a_hire_is_carried_from_the_managers_request_to_an_accepted_offer() {
     Assert.Equal("Petra Olin has led the larger rollouts, and both interviewers would put her in front of a client. The top of the range.", proposal.Context);
     Assert.EndsWith("proposes: Offer the place", proposal.Title);
     Assert.Null(h.Offered);
-    AnswerRequest(proposal, RequestAnswer.Reject("Petra cannot start before August. We need somebody by 1 June."));
+    proposal.Answer(RequestAnswer.Reject("Petra cannot start before August. We need somebody by 1 June."));
   }
   LetItGoOn(hire);
   // Nothing was offered. It proposes again; she says yes, and the offer is made as her.
@@ -407,7 +407,7 @@ void a_hire_is_carried_from_the_managers_request_to_an_accepted_offer() {
     Assert.Null(TheHire(hire).Offered);
     var proposal = Mine("Hiring");
     Assert.Equal("Ilse Varga can start in April, and has led a rollout alone for two councils.", proposal.Context);
-    AnswerRequest(proposal, RequestAnswer.Approve());
+    proposal.Answer(RequestAnswer.Approve());
   }
   LetItGoOn(hire);
   runas (Noor) {
@@ -425,8 +425,8 @@ void a_hire_is_carried_from_the_managers_request_to_an_accepted_offer() {
   // ── Mon 24 Mar. Ilse says yes through her link, to exactly what was offered. ──
   TestClock.Advance(TimeSpan.FromDays(4));
   var offer = LinkMailedTo("ilse@varga.example", "Our offer");
-  Assert.Equal("Ilse Varga at 66000", ViewByLink(AnswerLink.From(offer)).Version);
-  AnswerByLink(AnswerLink.From(offer), RequestAnswer.Approve(), "Ilse Varga");
+  Assert.Equal("Ilse Varga at 66000", RequestView.ReadByLink(AnswerLink.From(offer)).Version);
+  HumanRequest.AnswerByLink(AnswerLink.From(offer), RequestAnswer.Approve(), "Ilse Varga");
   LetItGoOn(hire);
   runas (Noor) {
     var h = TheHire(hire);
@@ -549,7 +549,7 @@ void each_reader_of_a_hire_sees_what_is_theirs() {
   }
   // A candidate's link: used, it opens its one request with what was answered — and nothing else.
   var link = LinkMailedTo("ilse@varga.example", "Our offer");
-  Assert.Equal("Our offer: Senior implementation consultant", ViewByLink(AnswerLink.From(link)).Title);
+  Assert.Equal("Our offer: Senior implementation consultant", RequestView.ReadByLink(AnswerLink.From(link)).Title);
   Assert.Equal(0, HumanRequest.Count());
   Assert.Equal(0, Applicant.Count());
   Assert.Equal(0, Hire.Count());

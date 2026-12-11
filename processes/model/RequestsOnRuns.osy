@@ -45,7 +45,7 @@ public static class RequestsOnRuns {
   }
 
   [On] public static void Answered(HumanRequestAnswered e) {
-    var outcome = OutcomeOf(e.Request);
+    var outcome = e.Request.Outcome();
     var who = outcome.ByName == "" ? "Somebody" : outcome.ByName;
     var after = outcome.At == null ? "" : " after " + ProcessWords.Lasting(outcome.At! - e.Request.ArrivedAt);
     var said = outcome.Approved ? $"{who} approved “{e.Request.Title}”{after}."

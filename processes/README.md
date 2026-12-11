@@ -3,14 +3,14 @@
 What a business process asks of people — told on the process's own run.
 
 ```osy
-use Osysharp.HumanRequests@1;
+use Osysharp.HumanRequests@2;
 use Osysharp.Processes@2;         // …and this bridge is there: nothing to wire.
 
 workflow Hiring {
   Tracks = Hire.Stage; Initial = Interviewing;
   state Interviewing {
     enter {
-      var ask = Workflow.Once("ask-feedback", () => PutRequest(feedbackForm));
+      var ask = Workflow.Once("ask-feedback", () => HumanRequest.Put(feedbackForm));
       var answer = await Requests.Answer(ask);        // the run waits here, however long the person takes
       if (!answer.Answered) { goto NoHire; }           // nobody answered, or it was called off
       goto Comparing;
@@ -81,7 +81,7 @@ osy test kits/human-requests-processes/tests --pixels   # the same in a real bro
 ## Source and package
 
 - Package: `Osysharp.HumanRequests.Processes` — arrives by itself in an app that uses both
-  `Osysharp.HumanRequests@1` and `Osysharp.Processes@2`
+  `Osysharp.HumanRequests@2` and `Osysharp.Processes@2`
 - Source: [`kits/human-requests-processes`](.) — `model/RequestOpened.osy`, `model/RequestsOnRuns.osy`
 - Uses [`Osysharp.HumanRequests`](../human-requests), [`Osysharp.Processes`](../processes) and `Osysharp.Ui`.
 
