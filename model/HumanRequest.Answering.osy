@@ -1,0 +1,247 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.Identity;
+using Osysharp.WorkQueues;
+using Osysharp.Workflow;
+
+partial entity HumanRequest {
+  // Answering a request — in the app, or through a link — acting on an approval once, and the request as it reads.
+
+  /// What a page calls to answer a request as whoever is signed in — `request.Answer`, by the request's id.
+  [Server, Authorize(IsAuthenticated)]
+  public static AnswerResult SendAnswer(Guid request, AnswerDraft draft) {
+    var row = HumanRequest.FirstOrDefault(r => r.Id == request);
+    if (row == null) { throw new RequestRefused("This request is not yours to see."); }
+    return row!.Answer(draft.ToAnswer());
+  }
+
+  /// What the page behind a link calls — `AnswerByLink`, from a draft.
+  [Server, AllowAnonymous]
+  public static AnswerResult SendAnswerByLink(AnswerLink link, AnswerDraft draft, string name = "") {
+    return link.Row.RecordAnswer(draft.ToAnswer(), null, name, Assurance.Link);
+  }
+
+  /// ⭐ ANSWER A REQUEST, as whoever is signed in — the person it was put to, the person it went on to, whoever holds
+  /// it, or anybody who works its queue when it names nobody. Never the person who asked.
+  ///
+  /// An answer that does not fit what was asked — an option that was not offered, a no without a reason, a required
+  /// field left empty — is refused with the sentence that says which. An answer to a request that is already closed is
+  /// KEPT (`result.Kept`) and changes nothing.
+  [Server, Authorize(IsAuthenticated)]
+  public AnswerResult Answer(RequestAnswer answer) {
+    var me = Security.CurrentUserId;
+    var person = me == null ? null : Principal.FirstOrDefault(p => p.Id == me);
+    if (person == null) { throw new RequestRefused("A request is answered by a person: nobody is signed in."); }
+    return this.RecordAnswer(answer, person, "", Assurance.SignedIn);
+  }
+
+  /// ⭐ TAKE WHAT WHOEVER ASKED RECOMMENDS — `request.Answer` with the recommended option, so it is refused exactly as
+  /// that is: by anybody it is not put to, by whoever asked, and with no `comment` when the option needs one. Refused
+  /// when the request recommends nothing.
+  [Server, Authorize(IsAuthenticated)]
+  public AnswerResult AcceptRecommendation(string comment = "") {
+    if (this.RecommendedOption == "") { throw new RequestRefused("This request recommends none of its options: choose one."); }
+    return this.Answer(new RequestAnswer { Choice = this.RecommendedOption, Comment = comment });
+  }
+
+  /// ⭐ ANSWER THROUGH THE LINK that was sent to somebody with no account. The link opens the one request it was made
+  /// for; `name` is who they say they are, kept with the answer beside how they were known (`Assurance.Link`).
+  [AllowAnonymous]
+  public static AnswerResult AnswerByLink(AnswerLink link, RequestAnswer answer, string name = "") {
+    return link.Row.RecordAnswer(answer, null, name, Assurance.Link);
+  }
+
+  /// The one place an answer is written.
+  [Server, Authorize(AnswersRequests)]
+  internal AnswerResult RecordAnswer(RequestAnswer answer, Principal? person, string name, Assurance with) {
+    var words = App.Setting<RequestsSetup>().Words;
+    // Who is answering.
+    if (with == Assurance.Link) {
+      if (this.OutsideEmail == "") { throw new RequestRefused("This request is answered in the app, by the person it was put to."); }
+    } else {
+      if (this.OutsideEmail != "") { throw new RequestRefused($"This request was sent to {this.OutsideWho()}, who answers it through the link they were sent."); }
+      if (this.AskedBy != null && this.AskedBy!.Id == person!.Id) {
+        throw new RequestRefused("You asked this, so it is not yours to answer. It waits for " + this.AskedWho() + ".");
+      }
+      // SECURITY-INVARIANT(requests-a-request-is-never-answered-by-who-it-names-as-not-its-answerer): a request that
+      // decides something asked for one person is not answered by that person, however they come to hold it — put to
+      // their queue, taken by them, gone on to them. Failure mode: somebody asks for a refund and approves it from the
+      // queue they work. Guarded by tests/security.test.osy `a_request_is_not_answered_by_whoever_it_says_may_not`.
+      if (this.NotBy != null && this.NotBy!.Id == person!.Id) {
+        throw new RequestRefused("This decides something that was asked for you, so it is not yours to answer. It waits for " + this.AskedWho() + ".");
+      }
+      var theirs = (this.To != null && this.To!.Id == person!.Id)
+                || (this.EscalatedTo != null && this.EscalatedTo!.Id == person!.Id)
+                || (this.Assignee != null && this.Assignee!.Id == person!.Id)
+                || (this.To == null && Security.Authorize(person!, WorksInbox));
+      if (!theirs) { throw new RequestRefused("This request is not put to you. It waits for " + this.AskedWho() + "."); }
+    }
+
+    // What they answered, checked against what was asked.
+    var choice = answer.Choice.Trim();
+    var comment = answer.Comment.Trim();
+    string? fieldsJson = null;
+    if (this.Asks == RequestKind.Information) {
+      fieldsJson = RequestField.CheckValues(JsonSerializer.Deserialize<List<RequestField>>(this.FieldsJson), answer.Values);
+      choice = "";
+    } else {
+      var options = JsonSerializer.Deserialize<List<RequestOption>>(this.OptionsJson);
+      if (options.Count == 0) {
+        if (comment == "") { throw new ValidationException("Write your answer."); }
+        choice = "";
+      } else {
+        RequestOption? chosen = null;
+        foreach (var o in options) { if (o.Key == choice) { chosen = o; } }
+        if (chosen == null) {
+          throw new ValidationException("Choose one of: " + string.Join(", ", options.Select(o => o.Label)) + ".");
+        }
+        if (chosen!.NeedsComment && comment == "") {
+          throw new ValidationException(this.Asks == RequestKind.Approval ? "Say why not — whoever asked needs the reason to do something about it."
+                                                                             : $"“{chosen!.Label}” needs a word of explanation.");
+        }
+      }
+    }
+    if (comment.Length > 4000) { throw new ValidationException("That is longer than an answer may be (4,000 characters)."); }
+
+    // Too late: kept, never applied.
+    if (this.Status != RequestStatus.Open || this.AnsweredAt != null) {
+      var why = this.Status == RequestStatus.Cancelled ? LateWhy.Cancelled : this.Status == RequestStatus.Expired ? LateWhy.Expired : LateWhy.AlreadyAnswered;
+      var late = new LateAnswer {
+        Request = this, Why = why, Choice = choice, AnswerJson = fieldsJson, Comment = comment, By = person,
+        ByName = Clip(name.Trim(), 200), With = with, At = ClockNow(),
+      };
+      Raise(new HumanRequestAnsweredLate { Late = late });
+      UnitOfWork.Commit();
+      return new AnswerResult { Kept = true, Why = why, Said = words.TooLate() };
+    }
+
+    this.Choice = choice;
+    this.AnswerJson = fieldsJson;
+    this.Comment = comment;
+    // A link lets its holder write the answer and nothing about who they are inside the app: they are nobody there.
+    if (person != null) {
+      this.AnsweredBy = person;
+      // …and the platform's own record of who it was: made here, in their request, so its `[CreatedBy]` is them.
+      new GivenAnswer { Request = this };
+    }
+    this.AnsweredByName = Clip(name.Trim(), 200);
+    this.AnsweredWith = with;
+    this.AnsweredAt = ClockNow();
+    UnitOfWork.Commit();
+    // The run closes it — from the row, never from the raise: an event nobody answered behind moves nothing.
+    RequestFlow.RaiseResolve(this);
+    return new AnswerResult { Applied = true, Said = words.Thanks() };
+  }
+
+  internal string AskedWho() {
+    if (this.EscalatedTo != null) { return PersonName(this.EscalatedTo!); }
+    if (this.To != null) { return PersonName(this.To!); }
+    return this.Queue != null ? "the people of " + this.Queue!.Name : "the people who work the queue";
+  }
+
+  internal string OutsideWho() { return this.OutsideName != "" ? this.OutsideName : this.OutsideEmail; }
+
+  // ── an approval, used ───────────────────────────────────────────────────────────────────────────────────────────────
+
+  /// Whether `request` is an approval that covers acting on `versionNow`: it was given, it has not been used, and what
+  /// it approved is the version in hand.
+  public bool ApprovalCovers(string versionNow) {
+    return this.WhyNotCovered(versionNow) == "";
+  }
+
+  /// ⭐ USE AN APPROVAL — once, for the version that was approved. Call it in the same unit of work as the act it
+  /// covers, with the version of the thing as it is NOW:
+  ///
+  ///     request.UseApproval(order.Revision.ToString());      // refuses unless this is what was approved
+  ///     Refund(order);
+  ///
+  /// Refused (`ApprovalNoLongerApplies`) when the answer was not a yes, when what was approved has changed since —
+  /// ask again with `request.AskAgain` — or when it has already been acted on.
+  [Server, Authorize(HandlesRequests)]
+  public void UseApproval(string versionNow) {
+    var why = this.WhyNotCovered(versionNow);
+    if (why != "") { throw new ApprovalNoLongerApplies(why); }
+    this.ActedAt = ClockNow();
+    this.ActedVersion = Clip(versionNow.Trim(), 200);
+  }
+
+  private string WhyNotCovered(string versionNow) {
+    var what = this.SubjectLabel != "" ? this.SubjectLabel : "this";
+    if (this.Asks != RequestKind.Approval) { return "That request is not an approval."; }
+    if (this.Status == RequestStatus.Open) { return $"The approval of {what} has not been given yet."; }
+    if (this.Status != RequestStatus.Answered) { return $"The approval of {what} was never given: the request {(this.Status == RequestStatus.Expired ? "ran out of time" : "was called off")}."; }
+    if (this.Choice != "approve") { return $"{what} was not approved" + (this.Comment == "" ? "." : ": " + this.Comment); }
+    if (this.ActedAt != null) { return $"The approval of {what} has already been acted on. An approval is used once: ask again."; }
+    if (versionNow.Trim() != this.SubjectVersion) {
+      return $"{what} has changed since it was approved, so the approval no longer applies. Ask again, about it as it is now.";
+    }
+    return "";
+  }
+
+  // ── many at once ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  /// Approve every one of `ids` that is the caller's to approve — each as their own answer, one at a time, so a
+  /// request that is not theirs (or is no longer open) is left exactly as it was. Answers how many were approved.
+  [Server, Authorize(IsAuthenticated)]
+  public static int ApproveAll(List<Guid> ids) {
+    var approved = 0;
+    foreach (var id in ids) {
+      var request = HumanRequest.FirstOrDefault(r => r.Id == id);
+      if (request == null || request!.Asks != RequestKind.Approval || request!.Status != RequestStatus.Open) { continue; }
+      try {
+        if (request!.Answer(RequestAnswer.Approve()).Applied) { approved = approved + 1; }
+      } catch (RequestRefused refused) { }
+    }
+    return approved;
+  }
+
+  internal RequestView ToView() {
+    var view = new RequestView {
+      Id = this.Id, Asks = this.Asks, Status = this.Status, Title = this.Title, Context = this.Context,
+      AskedBy = this.AskerInWords(), AskedOf = this.OutsideEmail != "" ? this.OutsideWho() : this.AskedWho(),
+      About = this.SubjectLabel, Waiting = this.WaitingLabel, SubjectType = this.SubjectType, SubjectId = this.SubjectId,
+      Version = this.SubjectVersion,
+      Facts = JsonSerializer.Deserialize<List<RequestFact>>(this.FactsJson),
+      Options = JsonSerializer.Deserialize<List<RequestOption>>(this.OptionsJson),
+      Fields = JsonSerializer.Deserialize<List<RequestField>>(this.FieldsJson),
+      RecommendedOption = this.RecommendedOption, RecommendationWhy = this.RecommendationWhy,
+      Step = this.Step, StepWhere = this.StepWhere, StepCheck = this.StepCheck,
+      AskedAt = this.ArrivedAt, DueAt = this.DueAt, Late = this.OverdueAt != null && this.Status == RequestStatus.Open,
+      Comment = this.Comment, AnsweredAt = this.AnsweredAt, ClosedWhy = this.ClosedWhy, Used = this.ActedAt != null,
+      AnsweredBy = this.AnsweredBy != null ? PersonName(this.AnsweredBy!) : this.AnsweredByName,
+    };
+    if (this.Status == RequestStatus.Answered) { view.Answer = this.AnswerInWords(view); }
+    return view;
+  }
+
+  /// Who asked, as a person reads it.
+  internal string AskerInWords() {
+    var person = this.AskedByPerson;
+    if (this.AskedByKind == AskerKind.Person) { return person; }
+    var what = this.AskedByName != "" ? this.AskedByName : (this.AskedByKind == AskerKind.Agent ? "An agent" : "A process");
+    var kind = this.AskedByKind == AskerKind.Agent ? " (an agent)" : " (a process)";
+    return person == "" ? what + kind : what + kind + ", for " + person;
+  }
+
+  /// The answer in words: the label of the option chosen, or the fields that were filled in, one a line.
+  private string AnswerInWords(RequestView view) {
+    if (this.Asks == RequestKind.Information) {
+      if (this.AnswerJson == null) { return ""; }
+      var values = JsonSerializer.Deserialize<Dictionary<string, Json>>(this.AnswerJson!);
+      List<string> lines = [];
+      foreach (var f in view.Fields) {
+        if (!values.ContainsKey(f.Key)) { continue; }
+        var text = values[f.Key].ToString();
+        var said = text.StartsWith("\"") ? RequestField.TextOfJson(text) : text == "true" ? "Yes" : text == "false" ? "No" : text;
+        foreach (var c in f.Choices) { if (c.Key == said) { said = c.Label; } }
+        lines.Add(f.Label + ": " + said);
+        view.AnswerLines.Add(new RequestFact(f.Label, said));
+      }
+      return string.Join("\n", lines);
+    }
+    // An approval is read as what was decided, not as the button that was pressed.
+    if (this.Asks == RequestKind.Approval) { return this.Choice == "approve" ? "Approved" : "Not approved"; }
+    foreach (var o in view.Options) { if (o.Key == this.Choice) { return o.Label; } }
+    return this.Choice;
+  }
+}

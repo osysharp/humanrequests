@@ -1,0 +1,320 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.Identity;
+using Osysharp.WorkQueues;
+
+/// ⭐ ONE REQUEST PUT TO A PERSON. An ordinary item of the app's work queues: it waits in a queue, the person it is put
+/// to holds it, and its promises are the inbox's.
+///
+/// Made only by `HumanRequest.Put`; answered only through `request.Answer` / `HumanRequest.AnswerByLink`; everything about its time is
+/// written by its own run.
+public entity HumanRequest : WorkItem {
+  [Immutable] RequestKind Asks = RequestKind.Question;
+  /// Where it stands — its own run's alone.
+  RequestStatus Status;                                 // no default — RequestFlow owns it
+
+  // ── who asked ──
+  [Immutable] AskerKind AskedByKind = AskerKind.Person;
+  /// The person who asked, or for whom a process or an agent asked. Read from who was signed in, never told.
+  [Immutable] Principal? AskedBy;
+  /// The process or the agent that asked, as a person reads it — "Supplier onboarding", "Inspector". "": a person.
+  [Immutable, MaxLength(200)] string AskedByName = "";
+  /// The asking person's name as it was when they asked — what somebody outside, who cannot look the person up, is
+  /// told. "": nobody (the app asked).
+  [Immutable, MaxLength(200)] string AskedByPerson = "";
+
+  // ── who is asked ──
+  /// The person it is put to. Null: whoever works the queue it waits in — or somebody outside (`OutsideEmail`).
+  Principal? To;
+  /// Somebody with no account: who they are, and where the link was sent. "": the request is for people inside.
+  [MaxLength(200)] string OutsideName = "";
+  [MaxLength(200)] string OutsideEmail = "";
+  /// Who it went to when nobody had answered in time. Null: nobody yet.
+  Principal? EscalatedTo;
+
+  // ── what it is about, and what is waiting for it ──
+  /// The record it is about: the kind of record, its id, what a person calls it — and the VERSION of it that was
+  /// shown, in whatever terms the asker versions it (a revision number, a hash of what was shown).
+  [Immutable, MaxLength(200)] string SubjectType = "";
+  [Immutable] Guid? SubjectId;
+  [MaxLength(300)] string SubjectLabel = "";
+  [Immutable, MaxLength(200)] string SubjectVersion = "";
+  /// The work that cannot go on until this is answered — a piece of an agent's work, a process, an assignment.
+  [Immutable, MaxLength(200)] string WaitingType = "";
+  [Immutable] Guid? WaitingId;
+  [Immutable, MaxLength(300)] string WaitingLabel = "";
+
+  /// Somebody who may not answer it — see `NewRequest.NotBy`.
+  [Immutable] Principal? NotBy;
+
+  // ── what the person is shown ──
+  /// What they need to know to answer, in plain words.
+  [Classification(Personal.Content), MaxLength(8000)] string Context = "";
+  /// The facts shown beside it — "Amount: 42.00 EUR" — as a list of `RequestFact`.
+  string FactsJson = "[]";
+  /// What it may be answered with (`RequestOption`), and — for information — the fields to fill in (`RequestField`).
+  [Immutable] string OptionsJson = "[]";
+  [Immutable] string FieldsJson = "[]";
+  /// The class the answer is read as (`RequestOutcome.As<T>()`), by its full name. "": none.
+  [Immutable, MaxLength(200)] string AnswerType = "";
+  /// The option whoever asked recommends, by its `Key`, and why. "": they recommend none.
+  [Immutable, MaxLength(200)] string RecommendedOption = "";
+  [Immutable, MaxLength(2000)] string RecommendationWhy = "";
+  /// A step to take (`RequestKind.OwnerStep`): what to do, where, and how to tell it worked. "": not a step.
+  [Immutable, MaxLength(2000)] string Step = "";
+  [Immutable, MaxLength(300)] string StepWhere = "";
+  [Immutable, MaxLength(1000)] string StepCheck = "";
+
+  // ── time ──
+  /// The hours its time is counted in. None: around the clock.
+  [Immutable] Osysharp.ServiceHours.ServiceHours? AnswerHours;
+  /// How long it may wait before it is late. Null: no date. Late is not closed: it still waits, and says so.
+  TimeSpan? AnswerWithin;
+  /// How long it may wait at all. Null: until it is answered or called off.
+  TimeSpan? ExpireAfter;
+  /// When the person asked is reminded the first time, how often after that, and the most times in all.
+  [Immutable] TimeSpan? RemindAfter;
+  [Immutable] TimeSpan? RemindEvery;
+  [Immutable] int MaxReminders = 3;
+  int Reminders = 0;
+  DateTime? LastRemindedAt;
+  /// Who it goes to when it is late. Null: nobody — the event `HumanRequestOverdue` is the whole of it.
+  [Immutable] Principal? EscalateTo;
+  DateTime? OverdueAt;
+
+  // ── the answer ──
+  /// The option chosen — an option's `Key`; for an approval "approve" or "reject". "": none was offered.
+  [MaxLength(200)] string Choice = "";
+  /// The fields filled in, as JSON of the class in `AnswerType`.
+  string? AnswerJson;
+  /// What they wrote beside it — the reason for a no.
+  [Classification(Personal.Content), MaxLength(4000)] string Comment = "";
+  Principal? AnsweredBy;
+  /// Who answered through a link, as they gave their name.
+  [MaxLength(200)] string AnsweredByName = "";
+  Assurance? AnsweredWith;
+  DateTime? AnsweredAt;
+
+  // ── an approval, acted on ──
+  /// When the approval was used, and for which version of what it approved. An approval is used once.
+  DateTime? ActedAt;
+  [MaxLength(200)] string ActedVersion = "";
+
+  // ── the process that asked ──
+  /// The workflow run whose body put it — a process asking a person: the run, the workflow's name, the state that
+  /// put it, the row the run tracks and the run that started it (`Workflow.Current`, read where the request is put).
+  /// Null and "": it was put outside a run. What a kit that tells a run its steps reads (`Osysharp.HumanRequests.Processes`).
+  [Immutable] Guid? Run;
+  [Immutable, MaxLength(200)] string RunWorkflow = "";
+  [Immutable, MaxLength(200)] string RunState = "";
+  [Immutable] Guid? RunItem;
+  [Immutable] Guid? RunStarter;
+
+  // ── erasure ──
+  /// Who it was put to and what they said were erased, at their request, and why. The request keeps its place:
+  /// that it was put, what kind of thing it asked, when, and how it ended.
+  DateTime? ErasedAt;
+  [MaxLength(300)] string ErasedWhy = "";
+
+  // ── closing ──
+  /// Somebody asked for it to be called off, and why — the run closes it.
+  bool CallOffAsked = false;
+  [MaxLength(600)] string ClosedWhy = "";
+  /// The request this one was put in place of — the same question, about the thing as it is now.
+  [Immutable] HumanRequest? Replaces;
+
+  [ForeignKey(Request)] LateAnswer[] LateAnswers;
+
+  security {
+    // Whoever it is put to, whoever it went on to, whoever holds it, and whoever asked.
+    allow read when IsAuthenticated where To == user || EscalatedTo == user || Assignee == user || AskedBy == user;
+    // Put to nobody by name: the people who work the queue it waits in (the inbox's own rules narrow that).
+    allow read when WorksInbox where To == null && OutsideEmail == "";
+    allow read when OverseesRequests;
+    allow read by AnswerLink;
+
+    allow create when AsksPeople;
+    deny create except via Put;
+
+    // The write that carries an answer or a call-off is each function's own — the columns below say which.
+    allow update when IsAuthenticated where To == user || EscalatedTo == user || Assignee == user || AskedBy == user;
+    allow update when WorksInbox where To == null && OutsideEmail == "";
+    allow update when OverseesRequests;
+    allow update when ErasesRequestRecords;
+    allow update Choice, AnswerJson, Comment, AnsweredByName, AnsweredWith, AnsweredAt by AnswerLink;
+
+    // SECURITY-INVARIANT(requests-are-answered-only-by-who-was-asked): an answer is written by `request.RecordAnswer` alone,
+    // which asks who is answering before it writes — the person it was put to, the person it went on to, whoever
+    // holds it, the people of its queue when it names nobody, the holder of its link when it was sent outside — and
+    // never the person who asked. `request.ErasePerson` only BLANKS what was answered, for a privacy request; it writes
+    // no answer. Guarded by tests/security.test.osy `only_who_was_asked_answers` and
+    // `whoever_asked_cannot_answer_their_own_request`.
+    deny update Choice, AnsweredWith, AnsweredAt except via RecordAnswer;
+    deny update AnswerJson, Comment, AnsweredBy, AnsweredByName except via RecordAnswer, ErasePerson;
+    // Who it was put to, what they were shown, and what it was about are fixed when it is put — and erased only by a
+    // privacy request, never rewritten.
+    deny update To, OutsideName, OutsideEmail, SubjectLabel, Context, FactsJson, ErasedAt, ErasedWhy except via ErasePerson;
+    // SECURITY-INVARIANT(an-approval-is-used-once-for-the-version-approved): the mark that an approval was acted on
+    // is written by `request.UseApproval` alone, which refuses a version other than the one approved. Guarded by
+    // tests/approvals.test.osy `an_approval_does_not_cover_what_changed_after_it_was_given`.
+    deny update ActedAt, ActedVersion except via UseApproval;
+    // SECURITY-INVARIANT(a-requests-time-and-end-are-its-askers): calling a request off and changing its time are its
+    // asker's and the overseers' — never the person asked's, who may otherwise update the row to answer it. Each is
+    // written by one function that asks who is calling first. Guarded by tests/security.test.osy
+    // `calling_a_request_off_is_its_askers_and_the_overseers` and `a_requests_time_is_changed_only_by_extending_it`.
+    deny update CallOffAsked except via CallOff;
+    deny update ClosedWhy except via CallOff, GiveUp;
+    // Its time is its run's: no page, function or import writes these.
+    deny update AnswerWithin, ExpireAfter except via Extend;
+    deny update OverdueAt except via Extend, MarkOverdue;
+    deny update Reminders, LastRemindedAt, EscalatedTo;
+    deny delete;
+  }
+
+  // Erasing a person from what was asked of them — the one write a privacy request makes to a request.
+
+  /// ⭐ ERASE WHO A REQUEST WAS PUT TO, AND WHAT THEY SAID. Their name and address, what they were shown, the facts
+  /// beside it, what it was about, and their answer and comment go; when `account` is theirs, so do the request's
+  /// references to their account. What stays is that a request was put, what kind of thing it asked, when, and how it
+  /// ended — the asker's own record. `HumanRequestErased` is raised for whoever told it elsewhere.
+  [Server, Authorize(ErasesRequestRecords)]
+  public void ErasePerson(Guid? account, string why) {
+    if (why.Trim() == "") { throw new ValidationException("Say why it is erased."); }
+    this.OutsideName = "";
+    this.OutsideEmail = "";
+    this.SubjectLabel = this.SubjectLabel == "" ? "" : "somebody who asked to be erased";
+    this.Context = "";
+    this.FactsJson = "[]";
+    this.AnswerJson = null;
+    this.Comment = "";
+    this.AnsweredByName = "";
+    if (account != null) {
+      if (this.To != null && this.To!.Id == account) { this.To = null; }
+      if (this.AnsweredBy != null && this.AnsweredBy!.Id == account) { this.AnsweredBy = null; }
+      foreach (var given in GivenAnswer.Where(g => g.Request == this && g.AnsweredBy == account).ToList()) { given.Delete(); }
+    }
+    this.ErasedAt = DateTime.UtcNow;
+    this.ErasedWhy = why.Trim();
+    Raise(new HumanRequestErased { Request = this, Why = why.Trim() });
+  }
+
+  // The request's own run: it keeps the time while nobody is looking — reminders, the date it is late at, who it goes
+  // on to, the moment it gives up — and closes the request when its answer is in.
+
+  /// When a request is late: its date, counted from when it arrived in the hours it names.
+  internal DateTime CountDue() {
+    return Osysharp.ServiceHours.ServiceHours.After(this.AnswerHours, this.ArrivedAt, this.AnswerWithin!.Value);
+  }
+
+  /// One reminder — until the request has had as many as it may.
+  internal void Remind() {
+    if (this.Reminders >= this.MaxReminders) { return; }
+    this.Reminders = this.Reminders + 1;
+    this.LastRemindedAt = DurableClock.UtcNow;
+    Raise(new HumanRequestReminded { Request = this, Number = this.Reminders, Words = App.Setting<RequestsSetup>().Words.Reminder(this) });
+  }
+
+  /// It waited as long as it could: why it closed. Called by the request's own run alone.
+  [Server, Authorize(HandlesRequests)]
+  internal void GiveUp() { this.ClosedWhy = "Nobody answered in the time it could wait."; }
+
+  /// The date passed with no answer: it is late, it goes on to whoever was named, and it still waits.
+  [Server, Authorize(HandlesRequests)]
+  internal void MarkOverdue() {
+    this.OverdueAt = DurableClock.UtcNow;
+    Principal? to = null;
+    if (this.EscalateTo != null && this.EscalatedTo == null && this.OutsideEmail == "") {
+      to = this.EscalateTo;
+      this.EscalatedTo = to;
+      // Theirs in the inbox too, when they may hold it there.
+      AddressWork(this, to!);
+    }
+    Raise(new HumanRequestOverdue { Request = this, EscalatedTo = to });
+  }
+
+  /// The request has closed: the inbox's item is done (or cancelled), and whatever waited for the answer goes on.
+  internal void CloseItem(string? cancelledWhy) {
+    if (cancelledWhy == null) { WorkDone(this); CloseWork(this); }
+    else { CancelWork(this, cancelledWhy!); }
+    foreach (var wait in RequestWait.Where(w => w.Request == this && w.Held && w.Status == WaitStatus.Pending).Take(1).ToList()) {
+      RequestWaitFlow.RaiseRelease(wait);
+    }
+  }
+}
+
+
+/// One run per request, beside the inbox's own run for the item.
+///
+/// ⚑ LATE IS NOT CLOSED. When its date passes (`AnswerWithin`) the request is OVERDUE: it says so, it goes on to
+///   whoever was named (`EscalateTo`), and it still waits for its answer. Nothing is decided by the silence. It
+///   closes unanswered only when it was given a time to give up at (`ExpireAfter`), or is called off.
+public workflow RequestFlow {
+  Tracks       = HumanRequest.Status;
+  Autostart    = true;
+  Initial      = Open;
+  // Its time is counted in the hours the asker named.
+  ServiceHours = this.Item.AnswerHours;
+  Accrues      = [Open];
+  // How long it may wait at all.
+  Deadline { Within = this.Item.ExpireAfter; }
+
+  // The three below are raised by the kit's own functions, after they have written the row — and each arm decides
+  // from the ROW, never from the raise: an event with nothing behind it moves nothing.
+  event Resolve();
+  event CallOff();
+  event Retime(string why);
+
+  on Deadline {
+    this.Item.GiveUp();
+    goto Expired;
+  }
+
+  on CallOff {
+    when (this.Item.CallOffAsked) { goto Cancelled; }
+    default { }
+  }
+
+  on Retime(string why) {
+    // The inbox's date for the item moves with the request's own.
+    var due = this.Item.AnswerWithin == null ? null : this.Item.CountDue();
+    if (due != null) { MoveDue(this.Item, due!.Value, why); }
+    Workflow.Retarget();
+    Raise(new HumanRequestRetimed { Request = this.Item, Why = why });
+  }
+
+  state Open {
+    subscribe Resolve() as Answer {
+      Finished {
+        Within = this.Item.AnswerWithin;
+        Remind Nudge(After = this.Item.RemindAfter, ThenEvery = this.Item.RemindEvery) { this.Item.Remind(); }
+        // No goto: it is late, and still owed.
+        Unfinished { this.Item.MarkOverdue(); }
+      }
+    }
+    on Answer {
+      when (this.Item.AnsweredAt != null) { goto Answered; }
+      default { }
+    }
+  }
+
+  terminal success Answered {
+    enter {
+      this.Item.CloseItem(null);
+      Raise(new HumanRequestAnswered { Request = this.Item });
+    }
+  }
+  terminal error Expired {
+    Message = "nobody answered in the time the request could wait";
+    enter {
+      this.Item.CloseItem("Ran out of time.");
+      Raise(new HumanRequestExpired { Request = this.Item });
+    }
+  }
+  terminal cancel Cancelled {
+    Message = "the request was called off";
+    enter {
+      this.Item.CloseItem(this.Item.ClosedWhy == "" ? "Called off." : this.Item.ClosedWhy);
+      Raise(new HumanRequestCancelled { Request = this.Item, Why = this.Item.ClosedWhy });
+    }
+  }
+}

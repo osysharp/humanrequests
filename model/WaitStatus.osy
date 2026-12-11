@@ -1,0 +1,4 @@
+namespace Osysharp.HumanRequests;
+
+/// Where a wait on a request stands.
+public enum WaitStatus { Pending, Released }

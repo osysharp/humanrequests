@@ -1,0 +1,5 @@
+namespace Osysharp.HumanRequests;
+
+/// A request ran out of the time it could wait at all, unanswered.
+[Event("Request expired")]
+public sealed class HumanRequestExpired { public HumanRequest Request; }

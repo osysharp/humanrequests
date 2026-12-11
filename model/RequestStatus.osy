@@ -1,0 +1,14 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.WorkQueues;
+
+/// Where a request stands. ⚠ Appended, never inserted.
+public enum RequestStatus {
+  /// It is waiting for its answer — in time, or past its date.
+  [Label("Waiting")] Open,
+  [Label("Answered")] Answered,
+  /// It ran out of the time it could wait at all, and nobody had answered.
+  [Label("Ran out of time")] Expired,
+  /// Whoever asked, or whoever oversees requests, called it off.
+  [Label("Called off")] Cancelled,
+}

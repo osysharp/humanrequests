@@ -1,0 +1,15 @@
+namespace Osysharp.HumanRequests;
+
+// A REQUEST ON SCREEN — in the inbox, on a page of the app's own, and behind the link sent to somebody with no account.
+// One sheet: who asks and what is waiting, the question, what is known, what answering does, the answer itself.
+
+/// WHAT A REQUEST IS ABOUT, DRAWN BY WHOEVER OWNS THAT KIND OF THING — the place on a request's sheet, between the
+/// question and the answer, where a kit (or the app) shows the record the request is about: the lines of a quote, the
+/// change an agent proposes, the document to sign. `subjectType` and `subjectId` are the request's own
+/// (`Subject.Of("Quote", quote.Id, …)`); a contribution draws for the type it owns and nothing for any other.
+/// In a test, open the request and assert what the contribution draws.
+/// need: show what a request is about, show the thing being approved, a detail panel on an approval
+/// `changed` is the sheet's to be told by: a contribution that acts on the request itself — answers it, say — calls
+/// it, and the sheet reads the request again.
+/// e.g. `RequestSubject(view.SubjectType, view.SubjectId, view.Id, Reload);`
+[Slot] public abstract component RequestSubject(string subjectType, Guid subjectId, Guid request, Action changed);

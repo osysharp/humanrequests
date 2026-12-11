@@ -1,0 +1,10 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.WorkQueues;
+
+/// Why an answer was kept and not applied. ⚠ Appended, never inserted.
+public enum LateWhy {
+  [Label("It had already been answered")] AlreadyAnswered,
+  [Label("It had been called off")] Cancelled,
+  [Label("It had run out of time")] Expired,
+}

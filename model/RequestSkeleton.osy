@@ -1,0 +1,16 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.Ui;
+
+/// The shape of a sheet while it loads: a line of who asks, the question, two facts, the buttons.
+[Composable]
+internal component RequestSkeleton() {
+  render {
+    Stack(gap: 4, label: "Loading the request") {
+      Skeleton(SkeletonShape.HalfLine);
+      Skeleton(SkeletonShape.Block);
+      Stack(gap: 2) { Skeleton(); Skeleton(); Skeleton(SkeletonShape.HalfLine); }
+      Row(gap: 2) { Skeleton(SkeletonShape.Control); Skeleton(SkeletonShape.Control); }
+    }
+  }
+}

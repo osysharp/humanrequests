@@ -11,7 +11,7 @@ using Boatyard;
 /// A request with everything about its time said: sixteen working hours, a reminder after four and every four
 /// after that, three at most, and Henrik next.
 HumanRequest AskMarit(TimeSpan? expireAfter = null) {
-  return PutRequest(new NewRequest {
+  return HumanRequest.Put(new NewRequest {
     Kind = RequestKind.Approval, To = PersonNamed("Marit"), Title = "Approve the quote for Tern?",
     About = QuoteAsShown(KeelBolts()), Within = TimeSpan.FromHours(16), Hours = TheYardsHours(), ExpireAfter = expireAfter,
     RemindAfter = TimeSpan.FromHours(4), RemindEvery = TimeSpan.FromHours(4), MaxReminders = 2, EscalateTo = PersonNamed("Henrik"),
@@ -78,7 +78,7 @@ void a_breach_never_waives_an_approval() {
     Assert.Equal("Henrik Kestrel", request.EscalatedTo!.DisplayName);
     Assert.Equal(1, Heard.Count(h => h.What == "overdue" && h.About == "Approve the quote for Tern? → Henrik Kestrel"));
     // Nothing was approved by the date passing: the quote cannot be sent on it.
-    Assert.False(ApprovalCovers(request, "r1"));
+    Assert.False(request.ApprovalCovers("r1"));
     var refused = Assert.Throws<ApprovalNoLongerApplies>(() => SendQuote(KeelBolts(), request));
     Assert.Equal("The approval of Replace the keel bolts on Tern has not been given yet.", refused.Message);
     Assert.False(KeelBolts().Sent);
@@ -88,7 +88,7 @@ void a_breach_never_waives_an_approval() {
   }
   // The person it went on to answers it, and that is an approval.
   runas (Henrik) {
-    Assert.True(AnswerRequest(TheRequest(id), RequestAnswer.Approve()).Applied);
+    Assert.True(TheRequest(id).Answer(RequestAnswer.Approve()).Applied);
   }
   runas (Edvin) {
     SendQuote(KeelBolts(), TheRequest(id));
@@ -104,12 +104,12 @@ void an_extension_moves_every_timer_and_is_recorded() {
   After(TimeSpan.FromHours(2), id);
   // The person asked cannot give herself more time; whoever asked can, saying why.
   runas (Marit) {
-    var refused = Assert.Throws<RequestRefused>(() => ExtendRequest(TheRequest(id), TimeSpan.FromHours(40), "I am at the boat show."));
+    var refused = Assert.Throws<RequestRefused>(() => TheRequest(id).Extend(TimeSpan.FromHours(40), "I am at the boat show."));
     Assert.Equal("Only whoever asked, or whoever oversees requests, may change its time.", refused.Message);
   }
   runas (Edvin) {
-    Assert.Throws<ValidationException>(() => ExtendRequest(TheRequest(id), TimeSpan.FromHours(40), " "));
-    ExtendRequest(TheRequest(id), TimeSpan.FromHours(40), "Marit is at the boat show until Friday.");
+    Assert.Throws<ValidationException>(() => TheRequest(id).Extend(TimeSpan.FromHours(40), " "));
+    TheRequest(id).Extend(TimeSpan.FromHours(40), "Marit is at the boat show until Friday.");
     Workflow.Settle(TheRequest(id));
     // Forty working hours from Monday 09:00 is the next Monday, 09:00.
     Assert.Equal(new DateTime(2026, 3, 16, 8, 0, 0), TheRequest(id).DueAt);
@@ -135,20 +135,20 @@ void a_request_that_may_wait_only_so_long_gives_up_and_says_so() {
   runas (Edvin) {
     var request = TheRequest(id);
     Assert.Equal(RequestStatus.Expired, request.Status);
-    Assert.Equal("Nobody answered in the time it could wait.", OutcomeOf(request).ClosedWhy);
+    Assert.Equal("Nobody answered in the time it could wait.", request.Outcome().ClosedWhy);
     Assert.Equal(1, Heard.Count(h => h.What == "expired"));
     Assert.Equal(Handling.Cancelled, request.Handling);
   }
   // Marit answers after it gave up: her answer is kept, and approves nothing.
   runas (Marit) {
-    var late = AnswerRequest(HumanRequest.Single(r => r.Id == id), RequestAnswer.Approve());
+    var late = HumanRequest.Single(r => r.Id == id).Answer(RequestAnswer.Approve());
     Assert.True(late.Kept);
     Assert.Equal(LateWhy.Expired, late.Why);
     Assert.Contains("already closed", late.Said);
   }
   runas (Edvin) {
     Assert.Equal(RequestStatus.Expired, TheRequest(id).Status);
-    Assert.False(ApprovalCovers(TheRequest(id), "r1"));
+    Assert.False(TheRequest(id).ApprovalCovers("r1"));
   }
 }
 
@@ -160,7 +160,7 @@ void a_response_racing_a_reminder_sends_no_stale_reminder() {
   Guid id = Guid.Empty;
   runas (Edvin) { var r = AskMarit(); Workflow.Settle(r); id = r.Id; }
   TestClock.Advance(TimeSpan.FromHours(4));              // the first reminder is due now — and nothing has swept yet
-  runas (Marit) { AnswerRequest(TheRequest(id), RequestAnswer.Approve()); }
+  runas (Marit) { TheRequest(id).Answer(RequestAnswer.Approve()); }
   After(TimeSpan.FromHours(9), id);
   runas (Edvin) {
     Assert.Equal(RequestStatus.Answered, TheRequest(id).Status);

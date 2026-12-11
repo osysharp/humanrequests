@@ -1,0 +1,23 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.WorkQueues;
+
+/// How this app asks people — `app.Requests = new RequestsSetup { Queue = "Approvals", RemindAfter = TimeSpan.FromHours(4) };`.
+[AppSetting("Requests")]
+public class RequestsSetup {
+  /// The work queue a request waits in when it names none. "": the inbox's own default queue.
+  public string Queue = "";
+  /// How long a request may wait for its answer when it does not say — counted in its hours. Null: as long as it takes.
+  public TimeSpan? Within;
+  /// When the person asked is reminded the first time, and how often after that, when the request does not say.
+  /// Null: never.
+  public TimeSpan? RemindAfter;
+  public TimeSpan? RemindEvery;
+  /// The most times one request reminds anybody.
+  public int MaxReminders = 3;
+  /// How long the link sent to somebody without an account is shown to work — said in the words sent with it. The
+  /// link itself stops working after `AnswerLink`'s own thirty days.
+  public string LinkGoodFor = "thirty days";
+  /// The sentences the kit says. Override one to say it in the app's own voice.
+  public RequestWords Words = new RequestWords();
+}

@@ -1,0 +1,113 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.WorkQueues;
+
+/// One field of a request for information.
+public class RequestField {
+  /// The member of the answer's class it fills, and what the person reads above it.
+  public string Key = "";
+  public string Label = "";
+  /// A line under the label: what is wanted, in a sentence.
+  public string Help = "";
+  public FieldKind Kind = FieldKind.Text;
+  public bool Required = true;
+  /// What a `Choice` may be.
+  public List<RequestOption> Choices = [];
+
+  /// The fields somebody filled in, checked against the fields asked for, as JSON of the answer's class.
+  internal static string CheckValues(List<RequestField> fields, Dictionary<string, string> values) {
+    List<string> parts = [];
+    foreach (var f in fields) {
+      var text = values.ContainsKey(f.Key) ? values[f.Key].Trim() : "";
+      if (text == "") {
+        if (f.Kind == FieldKind.YesNo) { parts.Add(JsonSerializer.Serialize(f.Key) + ":false"); continue; }
+        if (f.Required) { throw new ValidationException($"“{f.Label}” is needed."); }
+        continue;
+      }
+      var value = "";
+      if (f.Kind == FieldKind.Number) {
+        decimal n = 0;
+        if (!decimal.TryParse(text.Replace(",", "."), out n)) { throw new ValidationException($"“{f.Label}” is a number."); }
+        value = n.ToString();
+      } else if (f.Kind == FieldKind.YesNo) {
+        var yes = text.ToLower() == "true" || text.ToLower() == "yes";
+        value = yes ? "true" : "false";
+      } else if (f.Kind == FieldKind.Choice) {
+        var known = false;
+        foreach (var c in f.Choices) { if (c.Key == text) { known = true; } }
+        if (!known) { throw new ValidationException($"“{f.Label}” is one of: " + string.Join(", ", f.Choices.Select(c => c.Label)) + "."); }
+        value = JsonSerializer.Serialize(text);
+      } else if (f.Kind == FieldKind.Date) {
+        DateTime d = DateTime.UtcNow;
+        try { d = DateTime.Parse(text); }
+        catch (Exception e) { throw new ValidationException($"“{f.Label}” is a date, like 2026-03-14."); }
+        value = JsonSerializer.Serialize(d.ToString("yyyy-MM-dd"));
+      } else {
+        value = JsonSerializer.Serialize(text);
+      }
+      parts.Add(JsonSerializer.Serialize(f.Key) + ":" + value);
+    }
+    foreach (var key in values.Keys) {
+      var asked = false;
+      foreach (var f in fields) { if (f.Key == key) { asked = true; } }
+      if (!asked && values[key].Trim() != "") { throw new ValidationException($"“{key}” was not asked for."); }
+    }
+    return "{" + string.Join(",", parts) + "}";
+  }
+
+  // ── fields from a class ─────────────────────────────────────────────────────────────────────────────────────────────
+
+  /// The fields a JSON Schema of a class describes — one per property, in the order declared.
+  internal static List<RequestField> FromSchema(string schemaJson) {
+    List<RequestField> fields = [];
+    var schema = JsonSerializer.Deserialize<Dictionary<string, Json>>(schemaJson);
+    if (!schema.ContainsKey("properties")) {
+      throw new ValidationException("A request for information asks for the fields of a class: `NewRequest.For<Details>()`, where `Details` is a class with public members.");
+    }
+    List<string> required = [];
+    if (schema.ContainsKey("required")) { required = JsonSerializer.Deserialize<List<string>>(schema["required"].ToString()); }
+    var properties = JsonSerializer.Deserialize<Dictionary<string, Json>>(schema["properties"].ToString());
+    foreach (var name in properties.Keys) {
+      var p = JsonSerializer.Deserialize<Dictionary<string, Json>>(properties[name].ToString());
+      var type = p.ContainsKey("type") ? p["type"].ToString() : "";
+      var format = p.ContainsKey("format") ? TextOfJson(p["format"].ToString()) : "";
+      var field = new RequestField { Key = name, Label = LabelOf(name), Required = required.Contains(name) };
+      if (p.ContainsKey("description")) { field.Help = TextOfJson(p["description"].ToString()); }
+      if (p.ContainsKey("enum")) {
+        field.Kind = FieldKind.Choice;
+        foreach (var member in JsonSerializer.Deserialize<List<string>>(p["enum"].ToString())) {
+          field.Choices.Add(new RequestOption { Key = member, Label = LabelOf(member) });
+        }
+      } else if (type.Contains("boolean")) {
+        field.Kind = FieldKind.YesNo;
+        field.Required = false;
+      } else if (type.Contains("integer") || type.Contains("number")) {
+        field.Kind = FieldKind.Number;
+      } else if (format == "date" || format == "date-time") {
+        field.Kind = FieldKind.Date;
+      } else if (type.Contains("string")) {
+        var max = p.ContainsKey("maxLength") ? int.Parse(p["maxLength"].ToString()) : 0;
+        field.Kind = max == 0 || max > 200 ? FieldKind.LongText : FieldKind.Text;
+      } else {
+        throw new ValidationException($"`{name}` cannot be asked for on a form: a field is text, a number, a yes or no, a date or an enum.");
+      }
+      fields.Add(field);
+    }
+    return fields;
+  }
+
+  /// The text a JSON string holds: `"a \"b\""` → `a "b"`.
+  internal static string TextOfJson(string json) {
+    return JsonSerializer.Deserialize<Dictionary<string, string>>("{\"v\":" + json + "}")["v"];
+  }
+
+  /// A member's name as words: "VatNumber" → "Vat number".
+  private static string LabelOf(string name) {
+    var words = "";
+    foreach (var c in name) {
+      if (char.IsUpper(c) && words != "") { words = words + " " + char.ToLower(c); }
+      else { words = words + c; }
+    }
+    return words;
+  }
+}

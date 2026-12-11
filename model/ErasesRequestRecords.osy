@@ -1,0 +1,5 @@
+namespace Osysharp.HumanRequests;
+
+/// Who may erase who a request was put to and what they answered — nobody, until the app says. A privacy request's
+/// own run does it as the app (`Osysharp.Privacy.HumanRequests`).
+virtual policy ErasesRequestRecords => false;

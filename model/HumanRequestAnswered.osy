@@ -1,0 +1,5 @@
+namespace Osysharp.HumanRequests;
+
+/// A request has its answer. Whatever waited for it goes on.
+[Event("Request answered")]
+public sealed class HumanRequestAnswered { public HumanRequest Request; }

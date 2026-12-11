@@ -1,0 +1,5 @@
+namespace Osysharp.HumanRequests;
+
+/// Who reads every request, calls one off and gives it more time. Nobody, until the app says:
+/// `policy OverseesRequests => IsLead;`.
+virtual policy OverseesRequests => false;

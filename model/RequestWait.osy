@@ -1,0 +1,41 @@
+namespace Osysharp.HumanRequests;
+
+/// What a workflow waits ON: one row per request, whose run the waiter starts (`Requests.Answer`) and the request
+/// ends when it closes. It holds nothing of its own.
+[Unique(Request)]
+public entity RequestWait {
+  [Required, Immutable] HumanRequest Request;
+  WaitStatus Status = WaitStatus.Pending;
+  /// Somebody is waiting on it: its run has started.
+  bool Held = false;
+
+  security {
+    allow read when IsAuthenticated || IsAnonymous;
+    allow create when AsksPeople;
+    deny create except via HumanRequest.Put;
+    deny update;
+    deny delete;
+  }
+}
+
+/// What a waiting workflow's `await Requests.Answer(request)` is parked on. Started by the waiter; ended when the
+/// request closes — or at once, when it had closed before anybody waited.
+public workflow RequestWaitFlow {
+  Tracks    = RequestWait.Status;
+  Autostart = false;
+  Initial   = Pending;
+
+  event Release();
+
+  state Pending {
+    enter {
+      this.Item.Held = true;
+      if (this.Item.Request.Status != RequestStatus.Open) { goto Released; }
+    }
+    on Release {
+      when (this.Item.Request.Status != RequestStatus.Open) { goto Released; }
+      default { }
+    }
+  }
+  terminal success Released { }
+}

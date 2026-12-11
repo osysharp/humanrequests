@@ -1,0 +1,41 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.WorkQueues;
+using Osysharp.Ui;
+
+/// ⭐ WHO IS BEING WAITED ON — every open request behind one piece of work, or put by one process or agent: what is
+/// asked, of whom, since when, and whether it is late. `open` says where a request's own page is, so each line is a
+/// link. Place it on the page of the thing that waits: `WaitingOnPeople(waitingType: "Quote", waitingId: quote.Id)`.
+/// A kit that keeps its own list of what something waits on names the requests instead: `requests: ids`.
+[Composable]
+public component WaitingOnPeople(string askedByName = "", string waitingType = "", Guid? waitingId = null, Func<Guid, string>? open = null, List<Guid>? requests = null) {
+  List<WaitLine> lines = [];
+  bool loaded = false;
+
+  on mount {
+    if (requests != null) { lines = WaitLine.ReadFor(requests); }
+    else { lines = WaitLine.Read(askedByName, waitingType, waitingId); }
+    loaded = true;
+  }
+
+  render {
+    Stack(gap: 3, w: "100%", label: "Waiting on people") {
+      Row(gap: 2, align: Align.Baseline) {
+        SectionLabel("Waiting on people");
+        if (loaded && lines.Count > 0) { Text(lines.Count.ToString(), fontSize: FontSize.Label, color: Colors.TextMuted); }
+      }
+      if (!loaded) { Stack(gap: 2) { Skeleton(); Skeleton(SkeletonShape.HalfLine); } }
+      if (loaded && lines.Count == 0) {
+        Row(gap: 2, align: Align.Center, px: 4, py: 3, bg: Colors.Sunken, rounded: Radius.Lg) {
+          Icon(Icons.Check, size: 14, color: Colors.Success.Text);
+          Text("Nobody is being waited on.", fontSize: FontSize.Body, color: Colors.TextSecondary);
+        }
+      }
+      if (lines.Count > 0) {
+        Stack(gap: 0, borderW: 1, border: Colors.Border, rounded: Radius.Lg, bg: Colors.Surface) {
+          foreach (var line in lines) { WaitRow(line, open); }
+        }
+      }
+    }
+  }
+}

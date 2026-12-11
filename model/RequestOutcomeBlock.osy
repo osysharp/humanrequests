@@ -1,0 +1,37 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.WorkQueues;
+using Osysharp.Ui;
+
+/// What came back: the answer with who gave it and when — or why there is none.
+[Composable]
+internal component RequestOutcomeBlock(RequestView view, string said = "") {
+  render {
+    Stack(gap: 3, px: 4, py: 4, bg: Colors.Sunken, rounded: Radius.Lg, label: "Answer") {
+      if (view.Status == RequestStatus.Answered) {
+        if (said != "") { Done(said); }
+        if (view.AnswerLines.Count == 0) {
+          Text(view.Answer == "" ? view.Comment : view.Answer, fontSize: FontSize.Heading, fontWeight: FontWeight.Semibold, whiteSpace: WhiteSpace.PreWrap);
+        }
+        if (view.AnswerLines.Count > 0) {
+          Stack(gap: 2) {
+            foreach (var line in view.AnswerLines) {
+              Row(gap: 4, justify: Justify.Between, align: Align.Baseline) {
+                Text(line.Label, fontSize: FontSize.Label, color: Colors.TextMuted);
+                Text(line.Value, fontSize: FontSize.Body, fontWeight: FontWeight.Medium, textAlign: TextAlign.Right);
+              }
+            }
+          }
+        }
+        if (view.Answer != "" && view.Comment != "") { Text(view.Comment, fontSize: FontSize.Body, lineHeight: "1.5", maxW: "62ch"); }
+        Text((view.AnsweredBy == "" ? "Answered" : view.AnsweredBy) + (view.AnsweredAt == null ? "" : ", " + RequestView.When(view.AnsweredAt.Value)),
+             fontSize: FontSize.Label, color: Colors.TextMuted);
+        if (view.Used) { Text("It has been acted on.", fontSize: FontSize.Label, color: Colors.TextMuted); }
+      } else {
+        Text(view.Status == RequestStatus.Cancelled ? "This request was called off." : "Nobody answered in the time it could wait.",
+             fontSize: FontSize.Subhead, fontWeight: FontWeight.Medium);
+        if (view.ClosedWhy != "" && view.Status == RequestStatus.Cancelled) { Text(view.ClosedWhy, fontSize: FontSize.Body, color: Colors.TextSecondary); }
+      }
+    }
+  }
+}

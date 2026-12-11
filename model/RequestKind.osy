@@ -1,0 +1,19 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.WorkQueues;
+
+// The request — one row per thing put to a person: who asked, about what, what they may answer, by when, and what
+// came back.
+
+/// What is asked of the person. ⚠ Appended, never inserted: an enum is stored by position.
+public enum RequestKind {
+  /// A question, answered with one of the options it offers — or in words, when it offers none.
+  [Label("Question")] Question,
+  /// A yes or a no to one exact thing. A no says why.
+  [Label("Approval")] Approval,
+  /// Facts only they have: the fields of a class the asker declares.
+  [Label("Information")] Information,
+  /// A step only they can take — the exact thing to do (`Step`), where (`Where`), and how to tell it worked
+  /// (`Check`) — answered with Done.
+  [Label("A step to take")] OwnerStep,
+}

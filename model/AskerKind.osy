@@ -1,0 +1,12 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.WorkQueues;
+
+/// Who put the request. ⚠ Appended, never inserted.
+public enum AskerKind {
+  [Label("A person")] Person,
+  /// A workflow, a timer — the app itself.
+  [Label("A process")] Process,
+  /// An AI agent, working for the person in `AskedBy` (or for the app, when there is none).
+  [Label("An agent")] Agent,
+}

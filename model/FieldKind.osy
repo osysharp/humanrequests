@@ -1,0 +1,4 @@
+namespace Osysharp.HumanRequests;
+
+/// What kind of thing one field of a request for information takes.
+public enum FieldKind { Text, LongText, Number, YesNo, Choice, Date }

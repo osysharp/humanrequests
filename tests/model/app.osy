@@ -96,7 +96,7 @@ public Subject QuoteAsShown(Quote q) {
 
 /// Ask the manager to approve a quote as it stands.
 public HumanRequest AskApproval(Quote q, Person manager, TimeSpan? within = null, ServiceHours? hours = null) {
-  return PutRequest(new NewRequest {
+  return HumanRequest.Put(new NewRequest {
     Kind = RequestKind.Approval, To = manager, Title = "Approve the quote for " + q.Boat.Name + "?",
     Context = q.Work + ". It is over what the foreman may quote alone.",
     Facts = [new RequestFact("Amount", q.Amount.ToString("0.00") + " EUR"), new RequestFact("Revision", q.Revision.ToString())],
@@ -106,7 +106,7 @@ public HumanRequest AskApproval(Quote q, Person manager, TimeSpan? within = null
 
 /// Send the quote to the boat's owner — covered by the manager's approval of this revision, and done once.
 public void SendQuote(Quote q, HumanRequest approval) {
-  UseApproval(approval, "r" + q.Revision.ToString());
+  approval.UseApproval("r" + q.Revision.ToString());
   q.Sent = true;
 }
 
@@ -118,7 +118,7 @@ public void Requote(Quote q, decimal amount) {
 
 /// Ask the foreman which slip a boat goes on.
 public HumanRequest AskWhichSlip(Boat boat, Person foreman) {
-  return PutRequest(new NewRequest {
+  return HumanRequest.Put(new NewRequest {
     Kind = RequestKind.Question, To = foreman, Title = "Which slip for " + boat.Name + "?",
     Context = "She is due in on the morning tide.",
     Options = [RequestOption.Of("North slip"), RequestOption.Of("South slip"), RequestOption.Of("Keep her afloat", needsComment: true)],
@@ -128,12 +128,12 @@ public HumanRequest AskWhichSlip(Boat boat, Person foreman) {
 
 /// Ask whoever works the yard's queue — nobody by name.
 public HumanRequest AskTheYard(string question) {
-  return PutRequest(new NewRequest { Kind = RequestKind.Question, Title = question });
+  return HumanRequest.Put(new NewRequest { Kind = RequestKind.Question, Title = question });
 }
 
 /// The same, with somebody who may not answer it though they work the yard's queue.
 public HumanRequest AskTheYardNotBy(string question, Person notBy) {
-  return PutRequest(new NewRequest { Kind = RequestKind.Question, Title = question, NotBy = notBy });
+  return HumanRequest.Put(new NewRequest { Kind = RequestKind.Question, Title = question, NotBy = notBy });
 }
 
 /// Ask a boat's owner — who has no account — for her papers.
@@ -146,7 +146,7 @@ public HumanRequest AskForPapers(Boat boat, TimeSpan? within = null, TimeSpan? e
   ask.About = Subject.Of("Boat", boat.Id, boat.Name);
   ask.Within = within;
   ask.ExpireAfter = expireAfter;
-  return PutRequest(ask);
+  return HumanRequest.Put(ask);
 }
 
 /// The same asked of one of the yard's own people.
@@ -155,7 +155,7 @@ public HumanRequest AskAHandForPapers(Boat boat, Person hand) {
   ask.Title = "The papers for " + boat.Name;
   ask.To = hand;
   ask.About = Subject.Of("Boat", boat.Id, boat.Name);
-  return PutRequest(ask);
+  return HumanRequest.Put(ask);
 }
 
 // ── a process that waits for a person ───────────────────────────────────────────────────────────────────────────────
@@ -169,7 +169,7 @@ workflow QuoteFlow {
       var request = Workflow.Once("ask-manager", () => AskApproval(this.Item, TheManager(), TimeSpan.FromHours(16), YardHours()));
       var answer = await Requests.Answer(request);
       if (answer.Approved) {
-        UseApproval(request, "r" + this.Item.Revision.ToString());
+        request.UseApproval("r" + this.Item.Revision.ToString());
         this.Item.Sent = true;
         this.Item.Note = "Approved by " + answer.ByName + ".";
         goto Approved;
@@ -212,7 +212,7 @@ entity Heard {
 /// The owner's papers, written onto the boat when they arrive.
 [On] void PapersArrived(HumanRequestAnswered e) {
   if (e.Request.AnswerType != typeof(BoatPapers).FullName || e.Request.SubjectId == null) { return; }
-  var papers = OutcomeOf(e.Request).As<BoatPapers>();
+  var papers = e.Request.Outcome().As<BoatPapers>();
   var boat = Boat.Single(b => b.Id == e.Request.SubjectId);
   boat.Registration = papers.Registration;
   boat.LengthMetres = papers.LengthMetres;
@@ -221,11 +221,11 @@ entity Heard {
 
 // ── what app code is not able to do ─────────────────────────────────────────────────────────────────────────────────
 
-/// A request made up without `PutRequest`.
+/// A request made up without `HumanRequest.Put`.
 /// Approve a request as whoever runs this — a rule, a script or a model's tool runs it the way a person would.
 [Action("Approve a request")]
 public string ApproveRequest(HumanRequest request) {
-  AnswerRequest(request, RequestAnswer.Approve());
+  request.Answer(RequestAnswer.Approve());
   return "Approved.";
 }
 
@@ -243,7 +243,7 @@ public void ForgeGivenAnswer(HumanRequest request) { new GivenAnswer { Request =
 /// An approval marked as used — or as not used — by hand.
 public void ForgeUse(HumanRequest request) { request.ActedAt = null; request.ActedVersion = ""; }
 
-/// More time, taken without `ExtendRequest`.
+/// More time, taken without `HumanRequest.Extend`.
 public void ForgeTime(HumanRequest request) { request.AnswerWithin = TimeSpan.FromDays(400); }
 
 app.Inbox = new InboxSetup { DefaultQueue = "Yard" };

@@ -1,0 +1,81 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.Identity;
+using Osysharp.WorkQueues;
+
+/// ⭐ WHAT A REQUEST IS PUT WITH.
+///
+///     new NewRequest {
+///       Kind = RequestKind.Question, To = sana, Title = "Replacement or refund for order T-1042?",
+///       Context = "The parcel is lost. The customer needs it before Friday.",
+///       Options = [RequestOption.Of("Send a replacement"), RequestOption.Of("Refund in full")],
+///       Within = TimeSpan.FromHours(4), Hours = officeHours, RemindAfter = TimeSpan.FromHours(2),
+///     }
+public class NewRequest {
+  public RequestKind Kind = RequestKind.Question;
+  /// The line the person scans in their inbox: the question itself.
+  public string Title = "";
+  /// What they need to know to answer.
+  public string Context = "";
+  /// Facts shown beside it.
+  public List<RequestFact> Facts = [];
+
+  /// The person it is put to. Null: whoever works `Queue` — or somebody outside (`OutsideEmail`).
+  public Principal? To;
+  /// Somebody who may NOT answer it, though they work the queue it waits in — the person whose own request it
+  /// decides (a refund they asked for, put to Finance). Four eyes, said by whoever puts the request.
+  public Principal? NotBy;
+  /// The work queue it waits in, by name. "": the app's (`RequestsSetup.Queue`), else the inbox's default.
+  public string Queue = "";
+  /// Somebody with no account. The request is then answered through its link (`request.NewAnswerLink`) and by nobody inside.
+  public string OutsideName = "";
+  public string OutsideEmail = "";
+
+  /// What a question may be answered with. None: it is answered in words. An approval offers its own two.
+  public List<RequestOption> Options = [];
+  /// The fields of a request for information — or leave them out and say the class: `NewRequest.For<Details>()`.
+  public List<RequestField> Fields = [];
+  public string AnswerType = "";
+  /// The option whoever asks recommends — one of `Options` by its `Key` — and why. The person may take it with one
+  /// press (`request.AcceptRecommendation`) or choose another.
+  public string RecommendedOption = "";
+  public string RecommendationWhy = "";
+
+  /// A step to take (`RequestKind.OwnerStep`): the exact thing to do, where it is done, and how to tell it worked.
+  /// It offers no options: it is answered Done.
+  public string Step = "";
+  public string Where = "";
+  public string Check = "";
+
+  /// What it is about — with the version shown, for an approval.
+  public Subject? About;
+  /// The work that waits for the answer.
+  public Subject? WaitingWork;
+  /// The process or agent that is asking, as a person reads it. "": whoever is signed in asks for themselves.
+  public string AskedByName = "";
+  public bool AskedByAgent = false;
+
+  /// How urgent the item is in its queue.
+  public WorkPriority Priority = WorkPriority.Normal;
+  /// How long it may wait before it is late, counted in `Hours`; and how long it may wait at all.
+  public TimeSpan? Within;
+  public TimeSpan? ExpireAfter;
+  public Osysharp.ServiceHours.ServiceHours? Hours;
+  /// When to remind, how often after that, and the most times. Null: the app's (`RequestsSetup`).
+  public TimeSpan? RemindAfter;
+  public TimeSpan? RemindEvery;
+  public int? MaxReminders;
+  /// Who it goes to when it is late.
+  public Principal? EscalateTo;
+  /// The request this one is put in place of.
+  public HumanRequest? Replaces;
+
+  /// A request for the fields of `T`: each public member becomes a field — its name in words the label, its `///`
+  /// comment the line under it, its type the kind of field, `T?` not required — and the answer is read back as a `T`.
+  ///
+  ///     var ask = NewRequest.For<SupplierDetails>();
+  ///     ask.To = contact; ask.Title = "Your company's details";
+  public static NewRequest For<T>() {
+    return new NewRequest { Kind = RequestKind.Information, Fields = RequestField.FromSchema(Json.SchemaOf<T>()), AnswerType = typeof(T).FullName };
+  }
+}

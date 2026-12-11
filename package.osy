@@ -1,18 +1,18 @@
 // Osysharp.HumanRequests — something put to a person, and their answer coming back to whatever waits for it.
 //
-//     var request = PutRequest(new NewRequest {
+//     var request = HumanRequest.Put(new NewRequest {
 //       Kind = RequestKind.Approval, To = manager, Title = "Refund order T-1042 in full?",
 //       Context = "The parcel has been held as damaged since 6 March.",
 //       About = Subject.Of(order, "Order T-1042", version: order.Revision),
 //       Within = TimeSpan.FromHours(8), Hours = officeHours,
 //     });
 //     var answer = await Requests.Answer(request);          // in a workflow: parks, for days if it takes days
-//     if (answer.Approved) { UseApproval(request, order.Revision); Refund(order); }
+//     if (answer.Approved) { request.UseApproval(order.Revision); Refund(order); }
 //
 // ⚑ FOUR KINDS, ONE ROW: a question with the options it may be answered with, an approval of one exact thing, a
 //   request for information (the fields of a class you declare), a request for a document — and a step to take,
 //   answered Done. An option may say what it leads to, what is for and against it, and who acts; one may be
-//   recommended, and taken with a press (`AcceptRecommendation`). Whoever asked — a person,
+//   recommended, and taken with a press (`request.AcceptRecommendation`). Whoever asked — a person,
 //   a process, an agent — what it is about and the version of that which was shown, the deadline, the reminders and
 //   who it goes to next are all on the request.
 //
@@ -20,7 +20,7 @@
 //   the person it is put to holds it, and it is answered on the item's own screen. Somebody with no account answers
 //   through a link that opens that one request and nothing else.
 //
-// ⚑ AN APPROVAL IS OF ONE EXACT VERSION. `UseApproval(request, versionNow)` refuses when what was approved has changed
+// ⚑ AN APPROVAL IS OF ONE EXACT VERSION. `request.UseApproval(versionNow)` refuses when what was approved has changed
 //   since, when it was already acted on, or when the answer was not a yes — so the act is done once, on what was shown.
 //
 // ⚑ AN ANSWER THAT COMES TOO LATE IS KEPT, NEVER APPLIED: after the request was answered, called off or ran out of
@@ -30,8 +30,9 @@
 //     policy AsksPeople       => IsStaff;      // puts requests to people
 //     policy OverseesRequests => IsLead;       // reads every request, calls one off, gives it more time
 package Osysharp.HumanRequests {
-  version     "1.8.0";
-  minPlatform "0.28.0";
+  version     "2.0.0";
+  layout "Osysharp.HumanRequests" members;
+  minPlatform "0.29.3";
   summary     "requests put to people — a question with typed options, an approval bound to the exact version approved, a request for information or a document — from a person, a process or an agent, with a deadline in business hours, reminders and escalation; answered in the app's work queue or, with no account, through a link that opens that one request; the answer comes back typed to whatever waits for it, however long that takes.";
 
   model "model/**/*.osy";

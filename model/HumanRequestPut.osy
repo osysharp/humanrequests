@@ -1,0 +1,8 @@
+namespace Osysharp.HumanRequests;
+
+// What happens to a request, told as events. Hear one with `[On]`:
+//     [On] void MailTheLink(HumanRequestPut e) { if (e.Request.OutsideEmail != "") { Send(e.Request.OutsideEmail, e.Request.NewAnswerLink()); } }
+
+/// A request was put to somebody. For one sent outside, this is where the app mails its link (`request.NewAnswerLink`).
+[Event("Request put")]
+public sealed class HumanRequestPut { public HumanRequest Request; }

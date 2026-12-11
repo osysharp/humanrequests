@@ -1,0 +1,10 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.WorkQueues;
+
+/// One fact shown beside a request — "Amount", "42.00 EUR".
+public class RequestFact {
+  public string Label = "";
+  public string Value = "";
+  public RequestFact(string label, string value) { Label = label; Value = value; }
+}

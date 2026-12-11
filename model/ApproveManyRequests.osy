@@ -1,0 +1,16 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.WorkQueues;
+using Osysharp.Ui;
+
+/// "Approve all" on the inbox's bulk bar — only while every picked item is an approval.
+[Contribution("Approve all")]
+component ApproveManyRequests(string kind, List<Guid> ids, Action<string> done) : WorkBulkAction {
+  action Approve() {
+    var n = HumanRequest.ApproveAll(ids);
+    done(n == ids.Count ? "Approved " + n + "." : "Approved " + n + " of " + ids.Count + ". The rest are not yours to approve, or are no longer open.");
+  }
+  render {
+    if (kind == HumanRequest.KindKey(RequestKind.Approval)) { Button("Approve all", onPress: Approve, size: Size.Sm, tone: Tone.Primary); }
+  }
+}

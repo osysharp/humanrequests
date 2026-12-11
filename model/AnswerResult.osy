@@ -1,0 +1,12 @@
+namespace Osysharp.HumanRequests;
+
+/// What became of an answer somebody gave.
+public class AnswerResult {
+  /// It was taken: the request is answered, and whatever waited for it goes on.
+  public bool Applied = false;
+  /// It came too late and was kept beside the request, changing nothing — `Why` says what had happened first.
+  public bool Kept = false;
+  public LateWhy? Why;
+  /// What to tell the person who answered.
+  public string Said = "";
+}

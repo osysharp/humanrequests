@@ -1,0 +1,14 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.WorkQueues;
+
+/// One line under an option: "For", and what speaks for it.
+[Composable]
+internal component OptionLine(string label, string text) {
+  render {
+    Row(gap: 2, align: Align.Baseline, wrap: Wrapping.Wrap) {
+      Text(label, fontSize: FontSize.Label, color: Colors.TextMuted, minW: "6.5rem");
+      Text(text, fontSize: FontSize.Label, color: Colors.TextSecondary, maxW: "56ch", lineHeight: "1.5");
+    }
+  }
+}

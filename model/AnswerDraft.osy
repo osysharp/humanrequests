@@ -1,0 +1,16 @@
+namespace Osysharp.HumanRequests;
+
+/// An answer as a PAGE holds it while it is being given, and sends it: the fields as two lists side by side — a key
+/// and what was typed for it. `HumanRequest.SendAnswer` / `HumanRequest.SendAnswerByLink` take one; code answers with a `RequestAnswer`.
+public class AnswerDraft {
+  public string Choice = "";
+  public string Comment = "";
+  public List<string> Keys = [];
+  public List<string> Values = [];
+
+  internal RequestAnswer ToAnswer() {
+    var answer = new RequestAnswer { Choice = Choice, Comment = Comment };
+    for (var i = 0; i < Keys.Count && i < Values.Count; i++) { answer.Values[Keys[i]] = Values[i]; }
+    return answer;
+  }
+}

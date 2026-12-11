@@ -1,0 +1,9 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.WorkQueues;
+
+/// A request in the inbox: the sheet, under the item's own head.
+[Contribution("Request")]
+component RequestItemDetail(HumanRequest item) : WorkItemDetail<HumanRequest> {
+  render { RequestSheet(item.Id, titled: false); }
+}

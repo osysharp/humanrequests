@@ -1,0 +1,27 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.Identity;
+
+/// ⭐ AN ANSWER THAT CAME TOO LATE — after the request was answered, called off or ran out of time. Kept, with who
+/// sent it and when; it changes nothing.
+public entity LateAnswer {
+  [Required, Immutable, Index] HumanRequest Request;
+  [Immutable] LateWhy Why = LateWhy.AlreadyAnswered;
+  [Immutable, MaxLength(200)] string Choice = "";
+  [Immutable] string? AnswerJson;
+  [Immutable, Classification(Personal.Content), MaxLength(4000)] string Comment = "";
+  [Immutable] Principal? By;
+  [Immutable, MaxLength(200)] string ByName = "";
+  [Immutable] Assurance With = Assurance.SignedIn;
+  [Immutable] DateTime At = DateTime.UtcNow;
+
+  security {
+    allow read when IsAuthenticated where Request.AskedBy == user || By == user;
+    allow read when OverseesRequests;
+    allow create when IsAuthenticated;
+    allow create by AnswerLink where Request == AnswerLink.Row;
+    deny create except via HumanRequest.RecordAnswer;
+    deny update;
+    deny delete;
+  }
+}

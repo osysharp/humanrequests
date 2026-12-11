@@ -7,9 +7,9 @@ fields are the members of a class you declare. Asked by a person, a process or a
 team already works, or — by somebody with no account — through a link that opens that one request.
 
 ```osy
-use Osysharp.HumanRequests@1;
+use Osysharp.HumanRequests@2;
 
-var request = PutRequest(new NewRequest {
+var request = HumanRequest.Put(new NewRequest {
   Kind = RequestKind.Approval, To = manager, Title = "Approve the quote for Tern?",
   Context = "Replace the keel bolts. It is over what the foreman may quote alone.",
   Facts = [new RequestFact("Amount", "4800.00 EUR")],
@@ -19,7 +19,7 @@ var request = PutRequest(new NewRequest {
 
 var answer = await Requests.Answer(request);       // in a workflow: parks here, for days if it takes days
 if (answer.Approved) {
-  UseApproval(request, "r" + quote.Revision);       // refused if the quote changed after the yes
+  request.UseApproval("r" + quote.Revision);       // refused if the quote changed after the yes
   Send(quote);
 }
 ```
@@ -57,12 +57,12 @@ approved after the thing it approved was changed.
 
 | | |
 |---|---|
-| **Asking** | `PutRequest(new NewRequest { Kind, Title, Context, Facts, To / Queue / OutsideEmail, Options, Fields, About, WaitingWork, Within, ExpireAfter, Hours, RemindAfter, RemindEvery, MaxReminders, EscalateTo })`. `NewRequest.For<T>()` asks for the members of a class. Who asked is read from who is signed in; a process asks as the app. |
-| **Waiting** | `await Requests.Answer(request)` in a workflow · `OutcomeOf(request)` any time · the events `HumanRequestAnswered`, `HumanRequestCancelled`, `HumanRequestExpired`. `RequestOutcome` — `Status`, `Choice`, `Comment`, `Approved`, `Rejected`, `ByName`, `With`, `As<T>()`. |
-| **Answering** | `AnswerRequest(request, RequestAnswer.Approve() / .Reject(why) / .Choose(key) / .Say(words) / .Of(details))` as whoever is signed in. `AnswerByLink(link, answer, name)` through the link. Checked against what was asked; a no says why. |
-| **Somebody outside** | `AnswerLinkFor(request)` — the link's text, for the mail the app sends · `RevokeAnswerLink(request)` · the page `ExternalAnswer(link)`. |
-| **Approvals** | `UseApproval(request, versionNow)` — once, for the version approved (`ApprovalNoLongerApplies` otherwise) · `ApprovalCovers(request, versionNow)` · `ReplaceRequest(old, ask, why)` asks again about the thing as it is now. |
-| **Time** | Late at `Within`, counted in `Hours`; reminders in the same hours, up to `MaxReminders`; `EscalateTo` when late; gives up at `ExpireAfter` only when one is said. `ExtendRequest(request, within, why)` · `CancelRequest(request, why)`. Events `HumanRequestReminded`, `HumanRequestOverdue`, `HumanRequestRetimed`. |
+| **Asking** | `HumanRequest.Put(new NewRequest { Kind, Title, Context, Facts, To / Queue / OutsideEmail, Options, Fields, About, WaitingWork, Within, ExpireAfter, Hours, RemindAfter, RemindEvery, MaxReminders, EscalateTo })`. `NewRequest.For<T>()` asks for the members of a class. Who asked is read from who is signed in; a process asks as the app. |
+| **Waiting** | `await Requests.Answer(request)` in a workflow · `request.Outcome()` any time · the events `HumanRequestAnswered`, `HumanRequestCancelled`, `HumanRequestExpired`. `RequestOutcome` — `Status`, `Choice`, `Comment`, `Approved`, `Rejected`, `ByName`, `With`, `As<T>()`. |
+| **Answering** | `request.Answer(RequestAnswer.Approve() / .Reject(why) / .Choose(key) / .Say(words) / .Of(details))` as whoever is signed in; a step to take is answered `RequestAnswer.Done()`. `HumanRequest.AnswerByLink(link, answer, name)` through the link. Checked against what was asked; a no says why. |
+| **Somebody outside** | `request.NewAnswerLink()` — the link's text, for the mail the app sends · `request.RevokeAnswerLinks()` · the page `ExternalAnswer(link)`. |
+| **Approvals** | `request.UseApproval(versionNow)` — once, for the version approved (`ApprovalNoLongerApplies` otherwise) · `request.ApprovalCovers(versionNow)` · `old.AskAgain(ask, why)` asks again about the thing as it is now. |
+| **Time** | Late at `Within`, counted in `Hours`; reminders in the same hours, up to `MaxReminders`; `EscalateTo` when late; gives up at `ExpireAfter` only when one is said. `request.Extend(within, why)` · `request.CallOff(why)`. Events `HumanRequestReminded`, `HumanRequestOverdue`, `HumanRequestRetimed`. |
 | **Too late** | `LateAnswer` rows — kept, with who and how they were known — and `HumanRequestAnsweredLate`. |
 | **Lists** | `Requests.Mine()` · `Requests.WaitedOnBy(type, id)` · `Requests.PutBy(name)`. |
 | **Screens** | `RequestSheet(id)` — drawn for you on the inbox's item · `ExternalAnswer(link)` · `WaitingOnPeople(waitingType:, waitingId:)` · "Approve all" on the inbox's bulk bar · the slot `RequestSubject` for whoever owns what a request is about. |
@@ -120,7 +120,7 @@ void an_approval_says_what_it_is_of_and_which_version_was_shown() {
     var options = JsonSerializer.Deserialize<List<RequestOption>>(request.OptionsJson);
     Assert.Equal(["approve:Approve", "reject:Reject"], options.Select(o => o.Key + ":" + o.Label).ToList());
     // An approval of nothing in particular is refused when it is put.
-    var bare = Assert.Throws<ValidationException>(() => PutRequest(new NewRequest { Kind = RequestKind.Approval, To = PersonNamed("Marit"), Title = "OK?" }));
+    var bare = Assert.Throws<ValidationException>(() => HumanRequest.Put(new NewRequest { Kind = RequestKind.Approval, To = PersonNamed("Marit"), Title = "OK?" }));
     Assert.Contains("An approval is of one exact thing", bare.Message);
   }
 }
@@ -140,13 +140,13 @@ void a_request_sent_outside_is_answered_only_through_its_link() {
   var link = PapersLink();
   runas (Henrik) {
     var request = HumanRequest.Single();
-    var refused = Assert.Throws<RequestRefused>(() => AnswerRequest(request, new RequestAnswer { Values = AinosPapers() }));
+    var refused = Assert.Throws<RequestRefused>(() => request.Answer(new RequestAnswer { Values = AinosPapers() }));
     Assert.Equal("This request was sent to Aino Saarela, who answers it through the link they were sent.", refused.Message);
-    Assert.False(ViewRequest(request.Id)!.MayAnswer);
+    Assert.False(RequestView.Read(request.Id)!.MayAnswer);
   }
   runas (Edvin) {
     var inside = AskWhichSlip(Tern(), PersonNamed("Marit"));
-    var none = Assert.Throws<RequestRefused>(() => AnswerLinkFor(inside));
+    var none = Assert.Throws<RequestRefused>(() => inside.NewAnswerLink());
     Assert.Contains("A link is for a request with an `OutsideEmail`", none.Message);
   }
   // Only whoever asked, or whoever oversees requests, is handed the link.
@@ -168,14 +168,14 @@ void an_answer_that_was_not_offered_or_lacks_its_reason_is_refused_in_words() {
   Guid id = Guid.Empty;
   runas (Joel) { id = AskWhichSlip(Tern(), PersonNamed("Edvin")).Id; }
   runas (Edvin) {
-    var none = Assert.Throws<ValidationException>(() => AnswerRequest(TheRequest(id), RequestAnswer.Choose("dry-dock")));
+    var none = Assert.Throws<ValidationException>(() => TheRequest(id).Answer(RequestAnswer.Choose("dry-dock")));
     Assert.Equal("Choose one of: North slip, South slip, Keep her afloat.", none.Message);
-    var bare = Assert.Throws<ValidationException>(() => AnswerRequest(TheRequest(id), RequestAnswer.Choose("keep-her-afloat")));
+    var bare = Assert.Throws<ValidationException>(() => TheRequest(id).Answer(RequestAnswer.Choose("keep-her-afloat")));
     Assert.Equal("“Keep her afloat” needs a word of explanation.", bare.Message);
     Assert.Equal(RequestStatus.Open, TheRequest(id).Status);
-    Assert.True(AnswerRequest(TheRequest(id), RequestAnswer.Choose("keep-her-afloat", "The north slip's cradle is out for welding.")).Applied);
+    Assert.True(TheRequest(id).Answer(RequestAnswer.Choose("keep-her-afloat", "The north slip's cradle is out for welding.")).Applied);
   }
-  runas (Joel) { Assert.Equal("The north slip's cradle is out for welding.", OutcomeOf(TheRequest(id)).Comment); }
+  runas (Joel) { Assert.Equal("The north slip's cradle is out for welding.", TheRequest(id).Outcome().Comment); }
 }
 ```
 

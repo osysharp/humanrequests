@@ -1,0 +1,41 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.WorkQueues;
+using Osysharp.Ui;
+
+/// One field of the form, as its kind asks: a line, a paragraph, a number, a yes or no, a choice, a date. It keeps
+/// what is typed in it and tells the form (`typed`) each time that changes.
+[Composable]
+internal component AnswerField(RequestField field, Action<string, string> typed) {
+  string text = "";
+  bool yes = false;
+  live var label = field.Required ? field.Label : field.Label + " (if any)";
+
+  on change { typed(field.Key, field.Kind == FieldKind.YesNo ? (yes ? "true" : "false") : text); }
+  action Choose(string key) { text = key; }
+
+  render {
+    if (field.Kind == FieldKind.YesNo) {
+      Stack(gap: 1) {
+        Checkbox(field.Label, value: yes);
+        if (field.Help != "") { Hint(field.Help); }
+      }
+    }
+    if (field.Kind == FieldKind.LongText) { TextAreaField(label, value: text, hint: field.Help, rows: 3); }
+    if (field.Kind == FieldKind.Text) { Field(label, value: text, hint: field.Help); }
+    if (field.Kind == FieldKind.Number) { Field(label, value: text, hint: field.Help); }
+    if (field.Kind == FieldKind.Date) { Field(label, value: text, hint: field.Help == "" ? "As 2026-03-14." : field.Help + " As 2026-03-14."); }
+    if (field.Kind == FieldKind.Choice) {
+      Stack(gap: 2, label: label) {
+        FieldLabel(label);
+        Row(gap: 2, wrap: Wrapping.Wrap) {
+          foreach (var c in field.Choices) {
+            if (text == c.Key) { Button(c.Label, onPress: () => Choose(c.Key), tone: Tone.Primary, size: Size.Sm); }
+            else { Button(c.Label, onPress: () => Choose(c.Key), size: Size.Sm); }
+          }
+        }
+        if (field.Help != "") { Hint(field.Help); }
+      }
+    }
+  }
+}

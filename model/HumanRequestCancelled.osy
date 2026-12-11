@@ -1,0 +1,8 @@
+namespace Osysharp.HumanRequests;
+
+/// A request was called off.
+[Event("Request called off")]
+public sealed class HumanRequestCancelled {
+  public HumanRequest Request;
+  public string Why = "";
+}

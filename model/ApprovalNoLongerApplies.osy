@@ -1,0 +1,5 @@
+namespace Osysharp.HumanRequests;
+
+/// An approval that does not cover the act: it was not a yes, what was approved has changed since, it has already
+/// been acted on, or it is not an approval at all. Ask again — `request.AskAgain` — for the thing as it is now.
+public class ApprovalNoLongerApplies : RequestRefused { }

@@ -13,7 +13,7 @@ string PapersLink(TimeSpan? expireAfter = null) {
   runas (Edvin) {
     var request = AskForPapers(Tern(), TimeSpan.FromDays(2), expireAfter);
     Workflow.Settle(request);
-    link = AnswerLinkFor(request);
+    link = request.NewAnswerLink();
   }
   return link;
 }
@@ -28,7 +28,7 @@ void somebody_with_no_account_answers_through_their_link() {
   Assert.StartsWith("g1.", link);
 
   // Nobody is signed in. The link shows its holder the one request: what is asked, by whom, and its fields.
-  var view = ViewByLink(AnswerLink.From(link));
+  var view = RequestView.ReadByLink(AnswerLink.From(link));
   Assert.Equal("The papers for Tern", view.Title);
   Assert.Equal("Edvin Strand", view.AskedBy);
   Assert.Equal("Aino Saarela", view.AskedOf);
@@ -39,9 +39,9 @@ void somebody_with_no_account_answers_through_their_link() {
   Assert.Equal(0, Boat.Count());
   Assert.Equal(0, Quote.Count());
 
-  var bad = Assert.Throws<ValidationException>(() => AnswerByLink(AnswerLink.From(link), new RequestAnswer { Values = new Dictionary<string, string> { ["Registration"] = "FIN-A-40821" } }, "Aino Saarela"));
+  var bad = Assert.Throws<ValidationException>(() => HumanRequest.AnswerByLink(AnswerLink.From(link), new RequestAnswer { Values = new Dictionary<string, string> { ["Registration"] = "FIN-A-40821" } }, "Aino Saarela"));
   Assert.Equal("“Length metres” is needed.", bad.Message);
-  var result = AnswerByLink(AnswerLink.From(link), new RequestAnswer { Values = AinosPapers() }, "Aino Saarela");
+  var result = HumanRequest.AnswerByLink(AnswerLink.From(link), new RequestAnswer { Values = AinosPapers() }, "Aino Saarela");
   Assert.True(result.Applied);
   Assert.Equal("Thank you. Your answer has been passed on.", result.Said);
   Background.Settle();
@@ -50,7 +50,7 @@ void somebody_with_no_account_answers_through_their_link() {
     var request = HumanRequest.Single();
     Workflow.Settle(request);
     Assert.Equal(RequestStatus.Answered, request.Status);
-    var outcome = OutcomeOf(request);
+    var outcome = request.Outcome();
     // Recorded with who they said they were, and how they were known: by holding the link.
     Assert.Equal("Aino Saarela", outcome.ByName);
     Assert.Null(outcome.By);
@@ -58,7 +58,7 @@ void somebody_with_no_account_answers_through_their_link() {
     Assert.Equal("The mast step is soft.", outcome.As<BoatPapers>().Notes);
     Assert.Equal("FIN-A-40821", Tern().Registration);
     Assert.True(Tern().Insured);
-    Assert.Equal("Registration: FIN-A-40821\nLength metres: 9.4\nInsured: Yes\nNotes: The mast step is soft.", ViewRequest(request.Id)!.Answer);
+    Assert.Equal("Registration: FIN-A-40821\nLength metres: 9.4\nInsured: Yes\nNotes: The mast step is soft.", RequestView.Read(request.Id)!.Answer);
   }
 }
 
@@ -69,13 +69,13 @@ void a_request_sent_outside_is_answered_only_through_its_link() {
   var link = PapersLink();
   runas (Henrik) {
     var request = HumanRequest.Single();
-    var refused = Assert.Throws<RequestRefused>(() => AnswerRequest(request, new RequestAnswer { Values = AinosPapers() }));
+    var refused = Assert.Throws<RequestRefused>(() => request.Answer(new RequestAnswer { Values = AinosPapers() }));
     Assert.Equal("This request was sent to Aino Saarela, who answers it through the link they were sent.", refused.Message);
-    Assert.False(ViewRequest(request.Id)!.MayAnswer);
+    Assert.False(RequestView.Read(request.Id)!.MayAnswer);
   }
   runas (Edvin) {
     var inside = AskWhichSlip(Tern(), PersonNamed("Marit"));
-    var none = Assert.Throws<RequestRefused>(() => AnswerLinkFor(inside));
+    var none = Assert.Throws<RequestRefused>(() => inside.NewAnswerLink());
     Assert.Contains("A link is for a request with an `OutsideEmail`", none.Message);
   }
   // Only whoever asked, or whoever oversees requests, is handed the link.
@@ -87,12 +87,12 @@ void a_link_that_was_changed_or_taken_back_opens_nothing() {
   var link = PapersLink();
   Assert.Throws<NotAuthorized>(() => AnswerLink.From(link.Substring(0, link.Length - 2) + "xx"));
   Assert.Throws<NotAuthorized>(() => AnswerLink.From("g1.not-a-link"));
-  runas (Edvin) { RevokeAnswerLink(HumanRequest.Single()); }
+  runas (Edvin) { HumanRequest.Single().RevokeAnswerLinks(); }
   Assert.Throws<NotAuthorized>(() => AnswerLink.From(link));
   // A new link for the same request works again.
   var fresh = "";
-  runas (Edvin) { fresh = AnswerLinkFor(HumanRequest.Single()); }
-  Assert.True(ViewByLink(AnswerLink.From(fresh)).MayAnswer);
+  runas (Edvin) { fresh = HumanRequest.Single().NewAnswerLink(); }
+  Assert.True(RequestView.ReadByLink(AnswerLink.From(fresh)).MayAnswer);
 }
 
 /// The owner answers after the yard called the request off, and another answers after theirs ran out of time: each
@@ -102,13 +102,13 @@ void an_external_answer_after_cancel_or_expiry_is_kept_not_applied() {
   TestClock.Set(MondayMorning());
   var link = PapersLink(expireAfter: TimeSpan.FromDays(5));
   runas (Edvin) {
-    CancelRequest(HumanRequest.Single(), "Tern has been sold; the new owner will send her papers.");
+    HumanRequest.Single().CallOff("Tern has been sold; the new owner will send her papers.");
     Workflow.Settle(HumanRequest.Single());
   }
-  var view = ViewByLink(AnswerLink.From(link));
+  var view = RequestView.ReadByLink(AnswerLink.From(link));
   Assert.Equal(RequestStatus.Cancelled, view.Status);
   Assert.False(view.MayAnswer);
-  var late = AnswerByLink(AnswerLink.From(link), new RequestAnswer { Values = AinosPapers() }, "Aino Saarela");
+  var late = HumanRequest.AnswerByLink(AnswerLink.From(link), new RequestAnswer { Values = AinosPapers() }, "Aino Saarela");
   Assert.True(late.Kept);
   Assert.Equal(LateWhy.Cancelled, late.Why);
   Assert.Equal("This request was already closed. Your answer has been kept and passed on, and changes nothing by itself.", late.Said);
@@ -123,7 +123,7 @@ void an_external_answer_after_cancel_or_expiry_is_kept_not_applied() {
     Assert.Equal("Aino Saarela", kept.ByName);
     Assert.Equal(Assurance.Link, kept.With);
     Assert.Contains("FIN-A-40821", kept.AnswerJson!);
-    Assert.Equal(1, ViewRequest(request.Id)!.LateAnswers.Count);
+    Assert.Equal(1, RequestView.Read(request.Id)!.LateAnswers.Count);
     Assert.Equal(1, Heard.Count(h => h.What == "late"));
   }
 
@@ -132,11 +132,11 @@ void an_external_answer_after_cancel_or_expiry_is_kept_not_applied() {
   runas (Edvin) {
     var again = AskForPapers(Boat.Single(b => b.Name == "Sula"), TimeSpan.FromDays(2), TimeSpan.FromDays(5));
     Workflow.Settle(again);
-    second = AnswerLinkFor(again);
+    second = again.NewAnswerLink();
   }
   TestClock.Advance(TimeSpan.FromDays(6));
   runas (Edvin) { Workflow.Settle(HumanRequest.Single(r => r.Title == "The papers for Sula")); }
-  var expired = AnswerByLink(AnswerLink.From(second), new RequestAnswer { Values = AinosPapers() }, "Pekka Ronkainen");
+  var expired = HumanRequest.AnswerByLink(AnswerLink.From(second), new RequestAnswer { Values = AinosPapers() }, "Pekka Ronkainen");
   Assert.True(expired.Kept);
   Assert.Equal(LateWhy.Expired, expired.Why);
   runas (Edvin) {

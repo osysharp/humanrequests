@@ -1,0 +1,12 @@
+namespace Osysharp.HumanRequests;
+
+// What a request looks like to whoever is about to answer it — one shape for the inbox and for the link, so the two
+// screens cannot say different things about the same request.
+
+/// An answer that came too late, as whoever asked reads it.
+public class LateLine {
+  public string Who = "";
+  public string Said = "";
+  public string Why = "";
+  public DateTime At;
+}

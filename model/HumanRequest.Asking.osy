@@ -1,0 +1,229 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.Identity;
+using Osysharp.WorkQueues;
+using Osysharp.Workflow;
+
+partial entity HumanRequest {
+  // Putting a request to somebody, its link, calling it off, giving it more time, asking again.
+
+  /// ⭐ PUT A REQUEST TO SOMEBODY. It lands in their inbox — or, for somebody with no account, is ready to be sent as a
+  /// link (`request.NewAnswerLink`) — and its run keeps its time from here: reminders, its date, who it goes on to.
+  ///
+  ///     var request = HumanRequest.Put(new NewRequest {
+  ///       Kind = RequestKind.Approval, To = manager, Title = "Refund order T-1042 in full?",
+  ///       About = Subject.Of("Order", order.Id, "Order T-1042", version: order.Revision.ToString()),
+  ///       Within = TimeSpan.FromHours(8), Hours = officeHours,
+  ///     });
+  ///
+  /// Who asked is read from who is signed in. A process asks as the app.
+  [Server, Authorize(AsksPeople)]
+  public static HumanRequest Put(NewRequest ask) {
+    var title = ask.Title.Trim();
+    if (title == "") { throw new ValidationException("A request says what is asked: its `Title` is the line the person reads first."); }
+    var outside = ask.OutsideEmail.Trim() != "";
+    if (outside && ask.To != null) {
+      throw new ValidationException("A request goes to one of the app's people (`To`) or to somebody outside (`OutsideEmail`), not both.");
+    }
+    var options = ask.Options;
+    var fields = ask.Fields;
+    if (ask.Kind == RequestKind.Approval) {
+      if (ask.About == null || ask.About!.Version.Trim() == "") {
+        throw new ValidationException("An approval is of one exact thing: say what (`About`) and the version of it that is shown — "
+          + "`About = Subject.Of(\"Order\", order.Id, \"Order T-1042\", version: order.Revision.ToString())`.");
+      }
+      var words = App.Setting<RequestsSetup>().Words;
+      options = [
+        new RequestOption { Key = ApproveKey(), Label = words.Approve() },
+        new RequestOption { Key = RejectKey(), Label = words.Reject(), Grave = true, NeedsComment = true },
+      ];
+      fields = [];
+    } else if (ask.Kind == RequestKind.Information) {
+      if (fields.Count == 0) {
+        throw new ValidationException("A request for information says which: `NewRequest.For<Details>()` asks for the members of a class, or list `Fields`.");
+      }
+      options = [];
+    } else if (ask.Kind == RequestKind.OwnerStep) {
+      if (options.Count > 0 || fields.Count > 0) {
+        throw new ValidationException("A step to take offers no options and no fields: it is answered Done. Say the step (`Step`), where (`Where`) and how to tell it worked (`Check`).");
+      }
+      if (ask.Step.Trim() == "") { throw new ValidationException("A step to take says the exact thing to do: its `Step`."); }
+      // Its one answer: the step was taken. What answers a question answers it too — and the run closes it the same way.
+      options = [new RequestOption { Key = DoneKey(), Label = App.Setting<RequestsSetup>().Words.Done() }];
+    } else {
+      fields = [];
+      foreach (var o in options) {
+        if (o.Key.Trim() == "" || o.Label.Trim() == "") { throw new ValidationException("An option has a `Key` — what the answer carries — and a `Label` the person reads."); }
+      }
+    }
+    if (ask.Kind != RequestKind.OwnerStep && (ask.Step.Trim() != "" || ask.Where.Trim() != "" || ask.Check.Trim() != "")) {
+      throw new ValidationException("Only a step to take (`RequestKind.OwnerStep`) has a `Step`, a `Where` and a `Check`.");
+    }
+    var recommended = ask.RecommendedOption.Trim();
+    if (recommended == "" && ask.RecommendationWhy.Trim() != "") {
+      throw new ValidationException("A `RecommendationWhy` goes with a recommendation: name the option recommended (`RecommendedOption`).");
+    }
+    if (recommended != "") {
+      if (ask.Kind == RequestKind.OwnerStep) { throw new ValidationException("A step to take has nothing to recommend: it is answered Done."); }
+      if (!options.Any(o => o.Key == recommended)) {
+        throw new ValidationException(options.Count == 0
+          ? "This request offers no options, so it cannot recommend one."
+          : $"The recommendation names “{recommended}”, which is not one of its options: " + string.Join(", ", options.Select(o => o.Key)) + ".");
+      }
+    }
+
+    var setup = App.Setting<RequestsSetup>();
+    var me = Security.CurrentUserId;
+    var asker = me == null ? null : Principal.FirstOrDefault(p => p.Id == me);
+    var within = ask.Within ?? setup.Within;
+    var now = ClockNow();
+    var queueName = ask.Queue != "" ? ask.Queue : setup.Queue;
+    // Put from a workflow's body, it is a step of that run: the request says which.
+    var inRun = Workflow.Current;
+    var request = new HumanRequest {
+      Run = inRun?.Id, RunWorkflow = inRun == null ? "" : inRun.Workflow, RunState = inRun == null ? "" : inRun.State,
+      RunItem = inRun?.Item, RunStarter = inRun?.Starter,
+      Title = Clip(title, 200), Kind = KindKey(ask.Kind), Asks = ask.Kind, Priority = ask.Priority,
+      Requester = asker, Addressee = ask.To,
+      AskedBy = asker, AskedByName = Clip(ask.AskedByName.Trim(), 200), AskedByPerson = asker == null ? "" : Clip(PersonName(asker!), 200),
+      AskedByKind = ask.AskedByAgent ? AskerKind.Agent : (me == null || ask.AskedByName.Trim() != "") ? AskerKind.Process : AskerKind.Person,
+      To = ask.To, NotBy = ask.NotBy, OutsideName = Clip(ask.OutsideName.Trim(), 200), OutsideEmail = Clip(ask.OutsideEmail.Trim().ToLower(), 200),
+      Context = Clip(ask.Context.Trim(), 8000), FactsJson = JsonSerializer.Serialize(ask.Facts),
+      OptionsJson = JsonSerializer.Serialize(options), FieldsJson = JsonSerializer.Serialize(fields), AnswerType = ask.AnswerType,
+      RecommendedOption = Clip(recommended, 200), RecommendationWhy = Clip(ask.RecommendationWhy.Trim(), 2000),
+      Step = Clip(ask.Step.Trim(), 2000), StepWhere = Clip(ask.Where.Trim(), 300), StepCheck = Clip(ask.Check.Trim(), 1000),
+      AnswerHours = ask.Hours, AnswerWithin = within, ExpireAfter = ask.ExpireAfter,
+      RemindAfter = ask.RemindAfter ?? setup.RemindAfter, RemindEvery = ask.RemindEvery ?? setup.RemindEvery,
+      MaxReminders = ask.MaxReminders ?? setup.MaxReminders, EscalateTo = ask.EscalateTo, Replaces = ask.Replaces,
+    };
+    if (ask.About != null) {
+      request.SubjectType = ask.About!.Type;
+      request.SubjectId = ask.About!.Id;
+      request.SubjectLabel = Clip(ask.About!.Label, 300);
+      request.SubjectVersion = Clip(ask.About!.Version.Trim(), 200);
+    }
+    if (ask.WaitingWork != null) {
+      request.WaitingType = ask.WaitingWork!.Type;
+      request.WaitingId = ask.WaitingWork!.Id;
+      request.WaitingLabel = Clip(ask.WaitingWork!.Label, 300);
+    }
+    if (queueName != "") {
+      var queue = QueueNamed(queueName);
+      if (queue == null) { throw new ValidationException($"There is no work queue called “{queueName}”. An inbox admin makes one, or leave `Queue` out for the default."); }
+      request.Queue = queue;
+    }
+    // The date the inbox shows and keeps: the same instant the request's own run counts to.
+    if (within != null) { request.DueAt = Osysharp.ServiceHours.ServiceHours.After(ask.Hours, now, within!.Value); }
+    new RequestWait { Request = request };
+    Raise(new HumanRequestPut { Request = request });
+    return request;
+  }
+
+  /// What an approval's two answers carry.
+  public static string ApproveKey() { return "approve"; }
+
+  public static string RejectKey() { return "reject"; }
+
+  /// What a step to take is answered with: it was done.
+  private static string DoneKey() { return "done"; }
+
+  /// What a request has come to, read now.
+  public RequestOutcome Outcome() {
+    return new RequestOutcome {
+      Request = this.Id, Status = this.Status, Choice = this.Choice, Comment = this.Comment,
+      AnswerJson = this.AnswerJson ?? "", By = this.AnsweredBy == null ? null : this.AnsweredBy!.Id,
+      ByName = this.AnsweredBy != null ? PersonName(this.AnsweredBy!) : this.AnsweredByName,
+      With = this.AnsweredWith, At = this.AnsweredAt, ClosedWhy = this.ClosedWhy,
+    };
+  }
+
+  internal static string PersonName(Principal p) { return p.DisplayName != "" ? p.DisplayName : p.Email; }
+
+  /// The text of the link for a request sent to somebody outside — what the app puts in the mail it sends them:
+  /// `$"{App.BaseUrl}/answer/{request.NewAnswerLink()}"`. For whoever asked, and whoever oversees requests.
+  [Server, Authorize(HandlesRequests)]
+  public string NewAnswerLink() {
+    if (this.OutsideEmail == "") {
+      throw new RequestRefused("This request is put to somebody inside the app, who answers it in their inbox. A link is for a request with an `OutsideEmail`.");
+    }
+    this.RequireAskerOrOverseer("send its link");
+    return $"{AnswerLink.For(this)}";
+  }
+
+  /// Take back every link ever made for a request: none of them opens it any more.
+  [Server, Authorize(HandlesRequests)]
+  public void RevokeAnswerLinks() {
+    this.RequireAskerOrOverseer("take its link back");
+    AnswerLink.RevokeAll(this);
+  }
+
+  /// ⭐ CALL A REQUEST OFF. Whatever waited for it goes on, told it was called off; an answer that still arrives is
+  /// kept and changes nothing. For whoever asked, and whoever oversees requests.
+  [Server, Authorize(HandlesRequests)]
+  public void CallOff(string why) {
+    if (this.Status != RequestStatus.Open) { return; }
+    this.RequireAskerOrOverseer("call it off");
+    if (why.Trim() == "") { throw new ValidationException("Say why it is called off: the person asked may read it."); }
+    this.CallOffAsked = true;
+    this.ClosedWhy = Clip(why.Trim(), 600);
+    UnitOfWork.Commit();
+    RequestFlow.RaiseCallOff(this);
+  }
+
+  /// ⭐ GIVE A REQUEST MORE TIME (or less): how long it may now wait from when it was put before it is late, and — when
+  /// given — how long it may wait at all. Recorded with who did it and why; its reminders and its date move with it.
+  [Server, Authorize(HandlesRequests)]
+  public void Extend(TimeSpan within, string why, TimeSpan? expireAfter = null) {
+    if (this.Status != RequestStatus.Open) { throw new RequestRefused("This request is closed: there is nothing left to give time to."); }
+    this.RequireAskerOrOverseer("change its time");
+    if (why.Trim() == "") { throw new ValidationException("Say why its time changes: it is kept with the request."); }
+    this.AnswerWithin = within;
+    if (expireAfter != null) { this.ExpireAfter = expireAfter; }
+    // It is on time again until the new date passes.
+    this.OverdueAt = null;
+    UnitOfWork.Commit();
+    RequestFlow.RaiseRetime(this, Clip(why.Trim(), 600));
+  }
+
+  /// ⭐ ASK AGAIN, ABOUT THE THING AS IT IS NOW. What was shown has changed, so the request that is open (or the
+  /// approval that was given) no longer says anything about it: it is called off, and the same request is put with the
+  /// new version. Answers the new request.
+  [Server, Authorize(AsksPeople)]
+  public HumanRequest AskAgain(NewRequest ask, string why) {
+    ask.Replaces = this;
+    var fresh = Put(ask);
+    if (this.Status == RequestStatus.Open) { this.CallOff(why.Trim() == "" ? "It was asked again about the thing as it is now." : why); }
+    return fresh;
+  }
+
+  /// Whoever is calling asked for `request`, or oversees requests — or is the app itself.
+  private void RequireAskerOrOverseer(string what) {
+    var me = Security.CurrentUserId;
+    if (me == null) { return; }
+    if (this.AskedBy != null && this.AskedBy!.Id == me) { return; }
+    var person = Principal.Single(p => p.Id == me);
+    if (Security.Authorize(person, OverseesRequests)) { return; }
+    throw new RequestRefused($"Only whoever asked, or whoever oversees requests, may {what}.");
+  }
+
+  private static string Clip(string text, int max) { return text.Length <= max ? text : text.Substring(0, max); }
+
+  /// The time now: the run's own instant inside a workflow — so a step that is run again reads the same one — and the
+  /// clock's everywhere else.
+  private static DateTime ClockNow() { return Workflow.InRun ? DurableClock.UtcNow : DateTime.UtcNow; }
+
+  /// The key every request carries as its kind in the work queue — what a bulk action is told the picked items share.
+  internal static string KindKey(RequestKind kind) {
+    return kind == RequestKind.Approval ? "request.approval" : kind == RequestKind.Information ? "request.information"
+         : kind == RequestKind.OwnerStep ? "request.step" : "request.question";
+  }
+
+  /// Who reaches the functions that act on a request that exists — call it off, give it time, use its approval, send
+  /// its link: anybody signed in, and the app itself (a process). WHO may do WHICH to WHICH request is each function's
+  /// own check.
+  internal policy HandlesRequests => IsAuthenticated;
+
+  /// Who reaches the function that writes an answer: anybody at all — signed in, or holding a request's link. WHO may
+  /// answer WHICH request is that function's own check, made before it writes.
+  internal policy AnswersRequests => IsAuthenticated || IsAnonymous;
+}

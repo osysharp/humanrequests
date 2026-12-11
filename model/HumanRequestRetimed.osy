@@ -1,0 +1,8 @@
+namespace Osysharp.HumanRequests;
+
+/// A request was given more time, or less: its dates as they are now, and why.
+[Event("Request time changed")]
+public sealed class HumanRequestRetimed {
+  public HumanRequest Request;
+  public string Why = "";
+}

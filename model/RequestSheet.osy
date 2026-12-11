@@ -1,0 +1,56 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.Ui;
+
+/// ⭐ A REQUEST'S SHEET. Place it where the app shows one — `RequestSheet(id)` — and it draws the request as whoever is
+/// looking may read it: the question and everything needed to answer it for the person it is put to, with the answer
+/// a press away; where it stands and what came back for whoever asked. `onAnswered`: told once an answer was taken.
+/// `titled: false` leaves the question out, for a page whose own heading already says it (the inbox's item does).
+[Composable]
+public component RequestSheet(Guid request, Action? onAnswered = null, bool titled = true) {
+  RequestView? view = null;
+  bool loaded = false;
+  string problem = "";
+  string said = "";
+
+  action Load() {
+    try { view = RequestView.Read(request); } catch (Exception ex) { problem = ex.Message; }
+    loaded = true;
+  }
+  on mount { Load(); }
+
+  action Send(AnswerDraft draft) {
+    problem = "";
+    try {
+      var result = HumanRequest.SendAnswer(request, draft);
+      said = result.Said;
+      Load();
+      if (onAnswered != null) { onAnswered(); }
+    } catch (Exception ex) { problem = ex.Message; }
+  }
+
+  render {
+    Stack(gap: 5, w: "100%", maxW: "720px", px: 5, py: 5, label: "Request") {
+      if (!loaded) { RequestSkeleton(); }
+      if (loaded && view == null) {
+        EmptyState("This request is not yours to see", body: "It was put to somebody else, or it no longer exists.");
+      }
+      if (view != null) {
+        RequestHead(view, titled);
+        if (view.Context != "" || view.Facts.Count > 0 || view.SubjectId != null) { RequestBody(view, changed: Load); }
+        if (view.Asks == RequestKind.OwnerStep) { RequestStep(view); }
+        if (view.Status == RequestStatus.Open) {
+          RequestTime(view);
+          if (view.MayAnswer) {
+            RequestCovers(view);
+            AnswerControls(view, Send, problem);
+          }
+          else { RequestWaitsFor(view); }
+        } else {
+          RequestOutcomeBlock(view, said);
+        }
+        if (view.LateAnswers.Count > 0) { RequestLateAnswers(view); }
+      }
+    }
+  }
+}

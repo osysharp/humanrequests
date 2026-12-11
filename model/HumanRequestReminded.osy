@@ -1,0 +1,9 @@
+namespace Osysharp.HumanRequests;
+
+/// The person asked was reminded: `Number` is which reminder it was, `Words` what to tell them.
+[Event("Request reminder")]
+public sealed class HumanRequestReminded {
+  public HumanRequest Request;
+  public int Number = 0;
+  public string Words = "";
+}

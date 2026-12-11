@@ -1,0 +1,17 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.WorkQueues;
+
+/// A record a request is about, or the work that waits for it: what kind of record, which one, what a person calls
+/// it — and, for what an approval is of, the version that was shown.
+public class Subject {
+  public string Type = "";
+  public Guid? Id;
+  public string Label = "";
+  public string Version = "";
+
+  /// `Subject.Of("Order", order.Id, "Order T-1042", version: order.Revision.ToString())`
+  public static Subject Of(string type, Guid id, string label, string version = "") {
+    return new Subject { Type = type, Id = id, Label = label, Version = version };
+  }
+}

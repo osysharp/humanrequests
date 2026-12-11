@@ -1,0 +1,37 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.WorkQueues;
+using Osysharp.Ui;
+
+/// What is known: the context in a reading width, the facts as a short table, and what it is about as its owner draws it.
+[Composable]
+internal component RequestBody(RequestView view, bool withSubject = true, Action? changed = null) {
+  action Changed() { if (changed != null) { changed(); } }
+  render {
+    Stack(gap: 4) {
+      if (view.Context != "") {
+        Text(view.Context, fontSize: FontSize.Subhead, lineHeight: "1.55", color: Colors.OnSurface, maxW: "62ch", whiteSpace: WhiteSpace.PreWrap);
+      }
+      if (view.Facts.Count > 0) {
+        Stack(gap: 0, borderW: 1, border: Colors.Border, rounded: Radius.Lg, bg: Colors.Surface, label: "Facts") {
+          foreach (var fact in view.Facts) {
+            // A short fact beside its label; a long one under it, whole, as it was written: its line breaks kept,
+            // and a long word broken where it must be rather than running off a phone's screen.
+            if (fact.Value.Length <= 40 && !fact.Value.Contains("\n")) {
+              Row(gap: 4, px: 4, py: 3, justify: Justify.Between, align: Align.Baseline) {
+                Text(fact.Label, fontSize: FontSize.Label, color: Colors.TextMuted);
+                Text(fact.Value, fontSize: FontSize.Body, fontWeight: FontWeight.Medium, textAlign: TextAlign.Right, whiteSpace: WhiteSpace.PreWrap);
+              }
+            } else {
+              Stack(gap: 1, px: 4, py: 3, label: fact.Label) {
+                Text(fact.Label, fontSize: FontSize.Label, color: Colors.TextMuted);
+                Text(fact.Value, fontSize: FontSize.Body, lineHeight: "1.5", whiteSpace: WhiteSpace.PreWrap, wordBreak: WordBreak.BreakWord);
+              }
+            }
+          }
+        }
+      }
+      if (withSubject && view.SubjectId != null) { RequestSubject(view.SubjectType, view.SubjectId.Value, view.Id, Changed); }
+    }
+  }
+}

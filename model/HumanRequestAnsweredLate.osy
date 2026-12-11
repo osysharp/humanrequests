@@ -1,0 +1,5 @@
+namespace Osysharp.HumanRequests;
+
+/// An answer came after the request was closed. It was kept, and changed nothing.
+[Event("Late answer kept")]
+public sealed class HumanRequestAnsweredLate { public LateAnswer Late; }

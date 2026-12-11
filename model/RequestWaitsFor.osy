@@ -1,0 +1,18 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.WorkQueues;
+using Osysharp.Ui;
+
+/// For somebody who reads the request and is not the one asked: who it waits for, and why they cannot answer.
+[Composable]
+internal component RequestWaitsFor(RequestView view) {
+  render {
+    Row(gap: 3, align: Align.Center, px: 4, py: 3, bg: Colors.Sunken, rounded: Radius.Lg, label: "Who it waits for") {
+      Lamp(live: true, waiting: true);
+      Stack(gap: 1) {
+        Text("Waiting for " + view.AskedOf, fontSize: FontSize.Body, fontWeight: FontWeight.Medium);
+        if (view.WhyNot != "") { Text(view.WhyNot, fontSize: FontSize.Label, color: Colors.TextMuted); }
+      }
+    }
+  }
+}

@@ -29,7 +29,7 @@ void a_question_put_to_one_person_is_in_their_inbox_and_their_answer_comes_back(
   }
   runas (Edvin) {
     Assert.Equal(["Which slip for Tern?"], Requests.Mine().Select(r => r.Title).ToList());
-    var result = AnswerRequest(TheRequest(id), RequestAnswer.Choose("north-slip"));
+    var result = TheRequest(id).Answer(RequestAnswer.Choose("north-slip"));
     Assert.True(result.Applied);
     Assert.Equal("Thank you. Your answer has been passed on.", result.Said);
     Workflow.Settle(TheRequest(id));
@@ -37,7 +37,7 @@ void a_question_put_to_one_person_is_in_their_inbox_and_their_answer_comes_back(
   }
   Background.Settle();
   runas (Joel) {
-    var outcome = OutcomeOf(TheRequest(id));
+    var outcome = TheRequest(id).Outcome();
     Assert.True(outcome.Answered);
     Assert.Equal("north-slip", outcome.Choice);
     Assert.Equal("Edvin Strand", outcome.ByName);
@@ -53,14 +53,14 @@ void an_answer_that_was_not_offered_or_lacks_its_reason_is_refused_in_words() {
   Guid id = Guid.Empty;
   runas (Joel) { id = AskWhichSlip(Tern(), PersonNamed("Edvin")).Id; }
   runas (Edvin) {
-    var none = Assert.Throws<ValidationException>(() => AnswerRequest(TheRequest(id), RequestAnswer.Choose("dry-dock")));
+    var none = Assert.Throws<ValidationException>(() => TheRequest(id).Answer(RequestAnswer.Choose("dry-dock")));
     Assert.Equal("Choose one of: North slip, South slip, Keep her afloat.", none.Message);
-    var bare = Assert.Throws<ValidationException>(() => AnswerRequest(TheRequest(id), RequestAnswer.Choose("keep-her-afloat")));
+    var bare = Assert.Throws<ValidationException>(() => TheRequest(id).Answer(RequestAnswer.Choose("keep-her-afloat")));
     Assert.Equal("“Keep her afloat” needs a word of explanation.", bare.Message);
     Assert.Equal(RequestStatus.Open, TheRequest(id).Status);
-    Assert.True(AnswerRequest(TheRequest(id), RequestAnswer.Choose("keep-her-afloat", "The north slip's cradle is out for welding.")).Applied);
+    Assert.True(TheRequest(id).Answer(RequestAnswer.Choose("keep-her-afloat", "The north slip's cradle is out for welding.")).Applied);
   }
-  runas (Joel) { Assert.Equal("The north slip's cradle is out for welding.", OutcomeOf(TheRequest(id)).Comment); }
+  runas (Joel) { Assert.Equal("The north slip's cradle is out for welding.", TheRequest(id).Outcome().Comment); }
 }
 
 // ── options that say what they lead to, and a recommendation ────────────────────────────────────────────────────────
@@ -68,7 +68,7 @@ void an_answer_that_was_not_offered_or_lacks_its_reason_is_refused_in_words() {
 /// Which slip for Tern — each option saying what happens, what is for and against it, and who acts; the foreman's
 /// pick recommended, with why.
 HumanRequest AskWhichSlipWeighed(string recommended = "north-slip", string why = "The north slip is free from Tuesday.") {
-  return PutRequest(new NewRequest {
+  return HumanRequest.Put(new NewRequest {
     Kind = RequestKind.Question, To = PersonNamed("Edvin"), Title = "Which slip for Tern?",
     Options = [
       new RequestOption { Key = "north-slip", Label = "North slip", WhatHappens = "She is hauled out on Tuesday's tide.",
@@ -85,7 +85,7 @@ void options_say_what_happens_what_is_for_and_against_them_and_which_is_recommen
   Guid id = Guid.Empty;
   runas (Joel) { id = AskWhichSlipWeighed().Id; }
   runas (Edvin) {
-    var view = ViewRequest(id)!;
+    var view = RequestView.Read(id)!;
     Assert.Equal(["The cradle fits her keel.", "Next to the paint shed."], view.Options.Select(o => o.For).ToList());
     Assert.Equal(["The paint shed is at the far end.", "Three days later."], view.Options.Select(o => o.Against).ToList());
     Assert.Equal("She is hauled out on Tuesday's tide.", view.Options[0].WhatHappens);
@@ -100,7 +100,7 @@ void options_say_what_happens_what_is_for_and_against_them_and_which_is_recommen
 void a_recommendation_names_one_of_the_options_offered() {
   var wrong = Assert.Throws<ValidationException>(() => AskWhichSlipWeighed(recommended: "dry-dock"));
   Assert.Equal("The recommendation names “dry-dock”, which is not one of its options: north-slip, south-slip.", wrong.Message);
-  var none = Assert.Throws<ValidationException>(() => PutRequest(new NewRequest { Title = "Who has the key?", RecommendedOption = "me" }));
+  var none = Assert.Throws<ValidationException>(() => HumanRequest.Put(new NewRequest { Title = "Who has the key?", RecommendedOption = "me" }));
   Assert.Equal("This request offers no options, so it cannot recommend one.", none.Message);
   var bare = Assert.Throws<ValidationException>(() => AskWhichSlipWeighed(recommended: ""));
   Assert.Contains("goes with a recommendation", bare.Message);
@@ -115,17 +115,17 @@ void accepting_the_recommendation_answers_with_the_recommended_option_as_whoever
     id = AskWhichSlipWeighed(recommended: "south-slip", why: "Paint first.").Id;
     plain = AskWhichSlip(Tern(), PersonNamed("Edvin")).Id;
     // Whoever asked may not answer it by accepting their own recommendation.
-    var own = Assert.Throws<RequestRefused>(() => AcceptRecommendation(TheRequest(id)));
+    var own = Assert.Throws<RequestRefused>(() => TheRequest(id).AcceptRecommendation());
     Assert.StartsWith("You asked this, so it is not yours to answer.", own.Message);
   }
   runas (Edvin) {
-    var nothing = Assert.Throws<RequestRefused>(() => AcceptRecommendation(TheRequest(plain)));
+    var nothing = Assert.Throws<RequestRefused>(() => TheRequest(plain).AcceptRecommendation());
     Assert.Equal("This request recommends none of its options: choose one.", nothing.Message);
-    Assert.True(AcceptRecommendation(TheRequest(id)).Applied);
+    Assert.True(TheRequest(id).AcceptRecommendation().Applied);
     Workflow.Settle(TheRequest(id));
   }
   runas (Joel) {
-    var outcome = OutcomeOf(TheRequest(id));
+    var outcome = TheRequest(id).Outcome();
     Assert.True(outcome.Answered);
     Assert.Equal("south-slip", outcome.Choice);
     Assert.Equal("Edvin Strand", outcome.ByName);
@@ -135,7 +135,7 @@ void accepting_the_recommendation_answers_with_the_recommended_option_as_whoever
 // ── a step to take ──────────────────────────────────────────────────────────────────────────────────────────────────
 
 HumanRequest AskToUnlockTheGate(List<RequestOption>? options = null, string step = "Unlock the slipway gate with the brass key.") {
-  return PutRequest(new NewRequest {
+  return HumanRequest.Put(new NewRequest {
     Kind = RequestKind.OwnerStep, To = PersonNamed("Edvin"), Title = "Open the slipway for Tern",
     Step = step, Where = "The north slipway", Check = "The gate stands open and the winch has power.",
     Options = options ?? [],
@@ -157,21 +157,21 @@ void a_step_to_take_is_answered_done_and_closes() {
     Assert.Equal("request.step", request.Kind);
   }
   runas (Edvin) {
-    var view = ViewRequest(id)!;
+    var view = RequestView.Read(id)!;
     Assert.Equal("Unlock the slipway gate with the brass key.", view.Step);
     Assert.Equal("The north slipway", view.StepWhere);
     Assert.Equal("The gate stands open and the winch has power.", view.StepCheck);
     Assert.Equal(["Done"], view.Options.Select(o => o.Label).ToList());
-    Assert.True(AnswerRequest(TheRequest(id), RequestAnswer.Done()).Applied);
+    Assert.True(TheRequest(id).Answer(RequestAnswer.Done()).Applied);
     Workflow.Settle(TheRequest(id));
   }
   Background.Settle();
   runas (Joel) {
-    var outcome = OutcomeOf(TheRequest(id));
+    var outcome = TheRequest(id).Outcome();
     Assert.True(outcome.StepTaken);
     Assert.Equal(RequestStatus.Answered, TheRequest(id).Status);
     Assert.Equal(Handling.Closed, TheRequest(id).Handling);
-    Assert.Equal("Done", ViewRequest(id)!.Answer);
+    Assert.Equal("Done", RequestView.Read(id)!.Answer);
   }
 }
 
@@ -187,16 +187,16 @@ void a_request_put_to_the_queue_is_answered_by_whoever_works_it_once() {
     Assert.Null(request.Assignee);
   }
   runas (Signe) {
-    Assert.True(AnswerRequest(TheRequest(id), RequestAnswer.Say("It hangs in the office, behind the door.")).Applied);
+    Assert.True(TheRequest(id).Answer(RequestAnswer.Say("It hangs in the office, behind the door.")).Applied);
   }
   // Edvin answers a moment later: the request already has its answer, so his is kept and changes nothing.
   runas (Edvin) {
-    var late = AnswerRequest(TheRequest(id), RequestAnswer.Say("I have it."));
+    var late = TheRequest(id).Answer(RequestAnswer.Say("I have it."));
     Assert.True(late.Kept);
     Assert.Equal(LateWhy.AlreadyAnswered, late.Why);
   }
   runas (Joel) {
-    var outcome = OutcomeOf(TheRequest(id));
+    var outcome = TheRequest(id).Outcome();
     Assert.Equal("It hangs in the office, behind the door.", outcome.Comment);
     Assert.Equal("Signe Holm", outcome.ByName);
     var kept = LateAnswer.Single();
@@ -221,15 +221,15 @@ void a_request_for_information_asks_for_the_members_of_a_class_and_hands_them_ba
     Assert.Equal([true, true, false, false], fields.Select(f => f.Required).ToList());
   }
   runas (Joel) {
-    var missing = Assert.Throws<ValidationException>(() => AnswerRequest(TheRequest(id), new RequestAnswer { Values = new Dictionary<string, string> { ["Registration"] = "FIN-A-40821" } }));
+    var missing = Assert.Throws<ValidationException>(() => TheRequest(id).Answer(new RequestAnswer { Values = new Dictionary<string, string> { ["Registration"] = "FIN-A-40821" } }));
     Assert.Equal("“Length metres” is needed.", missing.Message);
-    var wrong = Assert.Throws<ValidationException>(() => AnswerRequest(TheRequest(id), new RequestAnswer { Values = new Dictionary<string, string> { ["Registration"] = "FIN-A-40821", ["LengthMetres"] = "nine" } }));
+    var wrong = Assert.Throws<ValidationException>(() => TheRequest(id).Answer(new RequestAnswer { Values = new Dictionary<string, string> { ["Registration"] = "FIN-A-40821", ["LengthMetres"] = "nine" } }));
     Assert.Equal("“Length metres” is a number.", wrong.Message);
-    AnswerRequest(TheRequest(id), RequestAnswer.Of(new BoatPapers { Registration = "FIN-A-40821", LengthMetres = 9.4m, Insured = true }));
+    TheRequest(id).Answer(RequestAnswer.Of(new BoatPapers { Registration = "FIN-A-40821", LengthMetres = 9.4m, Insured = true }));
   }
   Background.Settle();
   runas (Edvin) {
-    var papers = OutcomeOf(TheRequest(id)).As<BoatPapers>();
+    var papers = TheRequest(id).Outcome().As<BoatPapers>();
     Assert.Equal("FIN-A-40821", papers.Registration);
     Assert.Equal(9.4m, papers.LengthMetres);
     Assert.True(papers.Insured);
@@ -269,7 +269,7 @@ void a_person_answers_after_thirty_days_and_the_work_continues() {
     Assert.Equal("Approve the quote for Tern?", mine.Title);
     // It is long past its date, and still hers to answer.
     Assert.NotNull(mine.OverdueAt);
-    Assert.True(AnswerRequest(mine, RequestAnswer.Approve()).Applied);
+    Assert.True(mine.Answer(RequestAnswer.Approve()).Applied);
     Workflow.Settle(mine);
   }
   runas (Edvin) {
@@ -297,12 +297,12 @@ void a_process_hears_a_no_with_its_reason_and_a_request_that_was_called_off() {
   }
   runas (Marit) {
     var keel = Requests.Mine().Single(r => r.SubjectLabel == "Replace the keel bolts on Tern");
-    AnswerRequest(keel, RequestAnswer.Reject("Quote the bronze bolts, not the stainless."));
+    keel.Answer(RequestAnswer.Reject("Quote the bronze bolts, not the stainless."));
     Workflow.Settle(keel);
   }
   runas (Henrik) {
     var hull = HumanRequest.Single(r => r.SubjectLabel == "Antifoul the hull on Sula");
-    CancelRequest(hull, "The owner has taken the boat elsewhere.");
+    hull.CallOff("The owner has taken the boat elsewhere.");
     Workflow.Settle(hull);
   }
   runas (Edvin) {

@@ -1,0 +1,43 @@
+namespace Osysharp.HumanRequests;
+
+/// Waiting for answers.
+public class Requests {
+  /// ⭐ WAIT FOR A REQUEST'S ANSWER — in a workflow's body, or in anything it calls. The run parks here, for as long
+  /// as the answer takes, and goes on with what came back: the answer, or that the request ran out of time or was
+  /// called off (`outcome.Status`). Nothing is asked of anybody while it waits.
+  ///
+  ///     var request = Workflow.Once("ask-manager", () => HumanRequest.Put(new NewRequest { … }));
+  ///     var answer = await Requests.Answer(request);
+  ///     if (answer.Approved) { … }
+  ///
+  /// A caller that cannot wait — a page's action, a plain function — hears `HumanRequestAnswered` instead.
+  public static async Task<RequestOutcome> Answer(HumanRequest request) {
+    if (!Workflow.InRun) {
+      throw new RequestRefused("`Requests.Answer` waits, and only a workflow can wait. From a page or a plain function, put the request and "
+        + "hear its answer: `[On] void Go(HumanRequestAnswered e) { … }` — or read `request.Outcome()` when you look again.");
+    }
+    var id = request.Id;
+    var wait = RequestWait.Single(w => w.Request.Id == id);
+    await Workflow.Run("answer", wait);
+    return HumanRequest.Single(r => r.Id == id).Outcome();
+  }
+
+  /// The requests waiting for whoever is signed in to answer them — put to them, gone on to them, or held by them.
+  public static List<HumanRequest> Mine() {
+    var me = Security.CurrentUserId;
+    if (me == null) { return []; }
+    return HumanRequest.Where(r => r.Status == RequestStatus.Open && (r.To.Id == me || r.EscalatedTo.Id == me || r.Assignee.Id == me))
+      .OrderBy(r => r.DueAt).Take(200).ToList();
+  }
+
+  /// The open requests that hold up one piece of work — a process, a piece of an agent's work, a case.
+  public static List<HumanRequest> WaitedOnBy(string waitingType, Guid waitingId) {
+    return HumanRequest.Where(r => r.Status == RequestStatus.Open && r.WaitingType == waitingType && r.WaitingId == waitingId)
+      .OrderBy(r => r.ArrivedAt).Take(200).ToList();
+  }
+
+  /// Every open request an agent or a process of this name has put — "what Inspector is waiting on people for".
+  public static List<HumanRequest> PutBy(string askedByName) {
+    return HumanRequest.Where(r => r.Status == RequestStatus.Open && r.AskedByName == askedByName).OrderBy(r => r.ArrivedAt).Take(200).ToList();
+  }
+}

@@ -59,8 +59,8 @@ void an_approval_is_answered_from_the_inbox_with_a_reason_for_a_no() {
   Assert.Visible("Not approved", within: "Answer");
   Assert.Hidden("Why not?");
   runas (Edvin) {
-    Assert.True(OutcomeOf(TheRequest(id)).Rejected);
-    Assert.Equal("Quote the bronze bolts. Stainless will not pass survey.", OutcomeOf(TheRequest(id)).Comment);
+    Assert.True(TheRequest(id).Outcome().Rejected);
+    Assert.Equal("Quote the bronze bolts. Stainless will not pass survey.", TheRequest(id).Outcome().Comment);
   }
 
   // On a phone the same sheet stands under the item's head and nothing pushes the page sideways.
@@ -101,7 +101,7 @@ void whoever_asked_sees_who_it_waits_for_and_no_buttons() {
   Ui.Shot("request-question-wide-light");
   Ui.Click("South slip");
   Assert.Visible("South slip", within: "Answer");
-  runas (Edvin) { Assert.Equal("south-slip", OutcomeOf(TheRequest(id)).Choice); }
+  runas (Edvin) { Assert.Equal("south-slip", TheRequest(id).Outcome().Choice); }
 }
 
 /// ⭐ OPTIONS WEIGHED, ONE RECOMMENDED. Each option says what happens, what is for and against it, and who acts; the
@@ -128,7 +128,7 @@ void options_show_for_and_against_and_the_recommendation_is_accepted_with_one_pr
   Ui.Shot("request-recommended-wide-light");
   Ui.Click("Accept recommendation");
   Assert.Visible("South slip", within: "Answer");
-  runas (Joel) { Assert.Equal("south-slip", OutcomeOf(TheRequest(id)).Choice); }
+  runas (Joel) { Assert.Equal("south-slip", TheRequest(id).Outcome().Choice); }
 }
 
 /// ⭐ A STEP TO TAKE. What to do, where, and how to tell it worked — and Done.
@@ -151,7 +151,7 @@ void a_step_to_take_shows_what_where_and_how_to_tell_and_is_answered_done() {
   Ui.Shot("request-step-phone-light");
   Ui.Within("Your answer") { Ui.Click("Done"); }
   Assert.Visible("Done", within: "Answer");
-  runas (Joel) { Assert.True(OutcomeOf(TheRequest(id)).StepTaken); }
+  runas (Joel) { Assert.True(TheRequest(id).Outcome().StepTaken); }
 }
 
 /// ⭐ A FORM FROM A CLASS. The hand is asked for a boat's papers: one field per member of `BoatPapers`, each as its
@@ -230,7 +230,7 @@ void somebody_with_no_account_answers_on_the_page_behind_their_link() {
   runas (Edvin) {
     var request = AskForPapers(Tern(), TimeSpan.FromDays(2));
     Workflow.Settle(request);
-    link = AnswerLinkFor(request);
+    link = request.NewAnswerLink();
   }
   Ui.Viewport(390, 844);
   Ui.Visit("/answer/" + link);
@@ -248,7 +248,7 @@ void somebody_with_no_account_answers_on_the_page_behind_their_link() {
   Ui.Shot("external-sent-phone-light");
 
   runas (Edvin) {
-    var outcome = OutcomeOf(HumanRequest.Single());
+    var outcome = HumanRequest.Single().Outcome();
     Assert.True(outcome.Answered);
     Assert.Equal("Aino Saarela", outcome.ByName);
     Assert.Equal(Assurance.Link, outcome.With);

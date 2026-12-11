@@ -1,0 +1,20 @@
+namespace Osysharp.HumanRequests;
+
+/// The sentences the kit says to the people it asks. Override a method to change one:
+///   `public class DeskWords : RequestWords { public override string Thanks() { return "Thank you. We have it."; } }`
+public class RequestWords {
+  /// What the form of a request for approval calls its two answers.
+  public virtual string Approve() { return "Approve"; }
+  public virtual string Reject() { return "Reject"; }
+  /// What a step to take is answered with.
+  public virtual string Done() { return "Done"; }
+  /// What somebody reads after answering through a link.
+  public virtual string Thanks() { return "Thank you. Your answer has been passed on."; }
+  /// …and when their answer came after the request was closed.
+  public virtual string TooLate() { return "This request was already closed. Your answer has been kept and passed on, and changes nothing by itself."; }
+  /// The line of a reminder: what is still waiting, and since when.
+  public virtual string Reminder(HumanRequest request) {
+    return request.DueAt == null ? $"Still waiting for your answer: {request.Title}"
+                                 : $"Still waiting for your answer, due {request.DueAt.Value.ToString("d MMM HH:mm")} UTC: {request.Title}";
+  }
+}

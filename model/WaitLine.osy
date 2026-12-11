@@ -1,0 +1,46 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.WorkQueues;
+
+/// One open request in a list of what is waited on.
+public class WaitLine {
+  public Guid Id;
+  public string Title = "";
+  public string Who = "";
+  public string AskedBy = "";
+  public DateTime Since;
+  public DateTime? DueAt;
+  public bool Late = false;
+  public int Reminders = 0;
+  public string Waiting = "";
+
+  /// The open requests that hold up one piece of work (`waitingType` + `waitingId`), or that one process or agent has
+  /// put (`askedByName`) — as whoever is looking may read them.
+  [Server, Authorize(IsAuthenticated)]
+  public static List<WaitLine> Read(string askedByName = "", string waitingType = "", Guid? waitingId = null) {
+    List<HumanRequest> open = [];
+    if (waitingId != null) { open = Requests.WaitedOnBy(waitingType, waitingId!.Value); }
+    else if (askedByName != "") { open = Requests.PutBy(askedByName); }
+    else { open = HumanRequest.Where(r => r.Status == RequestStatus.Open).OrderBy(r => r.ArrivedAt).Take(200).ToList(); }
+    return FromRequests(open);
+  }
+
+  /// The same for the requests a caller names — a kit that keeps its own list of what something waits on. Those that
+  /// are closed, or not the reader's to read, are left out.
+  [Server, Authorize(IsAuthenticated)]
+  public static List<WaitLine> ReadFor(List<Guid> requests) {
+    if (requests.Count == 0) { return []; }
+    return FromRequests(HumanRequest.Where(r => r.Status == RequestStatus.Open && requests.Contains(r.Id)).OrderBy(r => r.ArrivedAt).Take(200).ToList());
+  }
+
+  private static List<WaitLine> FromRequests(List<HumanRequest> open) {
+    List<WaitLine> lines = [];
+    foreach (var r in open) {
+      lines.Add(new WaitLine {
+        Id = r.Id, Title = r.Title, Who = r.OutsideEmail != "" ? r.OutsideWho() : r.AskedWho(), AskedBy = r.AskerInWords(), Since = r.ArrivedAt,
+        DueAt = r.DueAt, Late = r.OverdueAt != null, Reminders = r.Reminders, Waiting = r.WaitingLabel,
+      });
+    }
+    return lines;
+  }
+}

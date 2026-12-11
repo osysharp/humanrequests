@@ -1,0 +1,9 @@
+namespace Osysharp.HumanRequests;
+
+/// Who a request was put to and what they answered were erased, at their request. A kit that told the request
+/// elsewhere — a process run's lines — hears this and tells it again without them.
+[Event("Request erased")]
+public sealed class HumanRequestErased {
+  public HumanRequest Request;
+  public string Why = "";
+}

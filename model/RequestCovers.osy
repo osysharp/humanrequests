@@ -1,0 +1,17 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.WorkQueues;
+
+/// What a yes to an approval covers: this, exactly as shown — and nothing it turns into afterwards.
+[Composable]
+internal component RequestCovers(RequestView view) {
+  render {
+    if (view.Asks == RequestKind.Approval) {
+      // The version is said when it is something a person reads ("r2", "Quote 114"). A digest of what was shown is
+      // what the approval is checked against, and says nothing to the person giving it.
+      Text((view.About == "" ? "Your approval" : "Your approval of " + view.About) + " covers it exactly as it is shown here"
+           + (view.Version == "" || RequestView.IsADigest(view.Version) ? "" : " (" + view.Version + ")") + ". If it changes before it is acted on, you are asked again.",
+           fontSize: FontSize.Label, color: Colors.TextSecondary, maxW: "62ch", lineHeight: "1.5", label: "What your approval covers");
+    }
+  }
+}

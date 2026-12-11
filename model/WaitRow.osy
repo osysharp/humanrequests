@@ -1,0 +1,26 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.WorkQueues;
+using Osysharp.Ui;
+
+/// One line of it: a lamp that is steady while the request is in time and turns when it is late, what is asked, of
+/// whom, and how long it has waited.
+[Composable]
+internal component WaitRow(WaitLine line, Func<Guid, string>? open = null) {
+  live var since = "since " + line.Since.ToString("ddd d MMM, HH:mm");
+  live var due = line.DueAt == null ? "" : (line.Late ? "was wanted by " : "wanted by ") + line.DueAt.Value.ToString("ddd d MMM, HH:mm");
+  render {
+    Row(gap: 3, px: 4, py: 3, align: Align.Start) {
+      Box(pt: 1) { Lamp(lit: true, live: !line.Late, tone: line.Late ? Tone.Danger : Tone.Default, waiting: !line.Late); }
+      Stack(gap: 1, grow: 1, minW: "0") {
+        if (open != null) { TextLink(line.Title, to: open(line.Id)); }
+        if (open == null) { Text(line.Title, fontSize: FontSize.Body, fontWeight: FontWeight.Medium); }
+        Text("Asked of " + line.Who + ", " + since + (due == "" ? "" : ", " + due) + ".", fontSize: FontSize.Label, color: Colors.TextMuted);
+        if (line.Reminders > 0) {
+          Text(line.Reminders == 1 ? "Reminded once." : "Reminded " + line.Reminders + " times.", fontSize: FontSize.Label, color: Colors.TextMuted);
+        }
+      }
+      if (line.Late) { Badge("Late", tone: Tone.Danger); }
+    }
+  }
+}

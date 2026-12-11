@@ -1,0 +1,10 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.Identity;
+
+/// A request is late: its date passed and nobody had answered. It still waits. `EscalatedTo`: who it went on to.
+[Event("Request overdue")]
+public sealed class HumanRequestOverdue {
+  public HumanRequest Request;
+  public Principal? EscalatedTo;
+}

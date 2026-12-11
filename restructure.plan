@@ -1,0 +1,409 @@
+# restructure.plan — Osysharp.HumanRequests
+# Written by `osy restructure --plan`. It changes no source: review it in a diff, then choose
+#   a home: add `pin <Name> -> <Type>` under "pins";
+#   a name: edit the third column of its line in the rename list;
+#   a class or an actor stays a type where it is: add `keep <Name>` under "pins";
+#   a narrower member: add `private <Name>` or `internal <Name>` under "pins" (the tool never narrows by itself).
+# Run `osy restructure --plan` again: it keeps your lines and checks each one.
+# `osy restructure --apply` moves exactly the rows below, and refuses a plan the code no longer gives.
+#
+# folder: the whole package
+# 113 declarations: 53 given a home (24 as instance members, 2 beside their type), 0 tied, 0 with no home, 60 stay.
+# names: 27 renamed, 0 need a name, 24 keep theirs.
+
+## dependents — 12 projects use the package: read for what they name, rewritten by --apply, checked and tested with it
+../agents-human-requests                package
+../agents-human-requests/tests          app
+../agents-management                    package
+../agents-management/tests              app
+../assignments-allocations/tests        app
+../assignments-work-queues              package
+../assignments-work-queues/tests        app
+../human-requests-processes             package
+../human-requests-processes/tests       app
+../privacy-agents-human-requests/tests  app
+../privacy-human-requests               package
+../privacy-human-requests/tests         app
+
+## docs — 8 pages read, 28 osy samples: rewritten by --apply through the same map; a part of a sample that does not parse is left as it is
+../../Docs/reference/agent/assignment-requests.md
+../../Docs/reference/agent/guide-approvals.md
+../../Docs/reference/agent/guide-work-end-to-end.md
+../../Docs/reference/agent/human-requests.md
+../../Docs/reference/agent/management.md
+../../Docs/reference/agent/requests.md
+../../Docs/reference/workflow/process-requests.md
+README.md
+# left untouched, does not parse as Osy#: ../../Docs/reference/agent/assignment-requests.md:38
+# left untouched, does not parse as Osy#: ../../Docs/reference/agent/human-requests.md:42
+# left untouched, does not parse as Osy#: ../../Docs/reference/agent/human-requests.md:48
+# left untouched, does not parse as Osy#: ../../Docs/reference/agent/human-requests.md:64
+# left untouched, does not parse as Osy#: ../../Docs/reference/agent/human-requests.md:69
+# left untouched, does not parse as Osy#: ../../Docs/reference/agent/human-requests.md:74
+# left untouched, does not parse as Osy#: ../../Docs/reference/agent/management.md:29
+# left untouched, does not parse as Osy#: ../../Docs/reference/agent/management.md:41
+# left untouched, does not parse as Osy#: ../../Docs/reference/agent/management.md:43
+# left untouched, does not parse as Osy#: ../../Docs/reference/agent/management.md:55
+# left untouched, does not parse as Osy#: ../../Docs/reference/agent/management.md:62
+# left untouched, does not parse as Osy#: ../../Docs/reference/agent/requests.md:46
+# left untouched, does not parse as Osy#: ../../Docs/reference/agent/requests.md:49
+# left untouched, does not parse as Osy#: ../../Docs/reference/agent/requests.md:60
+# left untouched, does not parse as Osy#: ../../Docs/reference/workflow/process-requests.md:24
+# left untouched, does not parse as Osy#: ../../Docs/reference/workflow/process-requests.md:27
+# left untouched, does not parse as Osy#: ../../Docs/reference/workflow/process-requests.md:48
+# left untouched, does not parse as Osy#: ../../Docs/reference/workflow/process-requests.md:54
+# left untouched, does not parse as Osy#: README.md:10
+
+## prose that may name a moved declaration — bare words, not rewritten: read each, and rewrite the ones that mean it
+# ../../Docs/reference/agent/human-requests.md:14: AnswerByLink
+# ../../Docs/reference/agent/human-requests.md:14: AnswerLinkFor
+# ../../Docs/reference/agent/human-requests.md:14: AnswerRequest
+# ../../Docs/reference/agent/human-requests.md:14: PutRequest
+# ../../Docs/reference/agent/human-requests.md:14: UseApproval
+# ../../Docs/reference/agent/management.md:94: When
+# ../../Docs/reference/agent/requests.md:109: When
+# ../../Docs/reference/agent/requests.md:343: When
+# ../../Docs/reference/agent/requests.md:348: When
+# ../../Docs/reference/workflow/process-requests.md:72: When
+# ../agents-human-requests/model/AgentDesk.osy:12: When
+# ../agents-human-requests/model/AgentRequestsSetup.osy:18: When
+# ../assignments-work-queues/tests/model/repair.osy:433: When
+# ../assignments-work-queues/tests/model/repair.osy:7: When
+# ../assignments-work-queues/tests/model/repair.osy:97: When
+# ../human-requests-processes/package.osy:7: PutRequest
+# ../privacy-human-requests/package.osy:7: PutRequest
+# model/Answering.osy:10: AnswerRequest
+# model/Answering.osy:11: AnswerRequest
+# model/Answering.osy:251: UseApproval
+# model/Answering.osy:9: AnswerRequest
+# model/Asking.osy:11: PutRequest
+# model/Asking.osy:174: PutRequest
+# model/Events.osy:2: AnswerLinkFor
+# model/Flow.osy:9: When
+# model/Request.osy:126: When
+# model/Request.osy:150: When
+# model/Request.osy:228: When
+# model/Request.osy:519: When
+# model/Setup.osy:35: When
+# model/View.osy:47: When
+# package.osy:10: UseApproval
+# package.osy:3: PutRequest
+# tests/ui.test.osy:190: When
+
+## homes — name, kind, home, as; why; how many references name it
+AcceptRecommendation      function  -> HumanRequest        instance (request)  # first parameter · 3 references in 1 file
+AnswerByLink              function  -> HumanRequest        static              # pinned · 17 references in 7 files
+AnswerInWords             function  -> HumanRequest        instance (request)  # first parameter · 1 reference in 1 file
+AnswerLinkFor             function  -> HumanRequest        instance (request)  # first parameter · 10 references in 7 files
+AnswerRequest             function  -> HumanRequest        instance (request)  # first parameter · 111 references in 22 files
+AnswersRequests           policy    -> HumanRequest        policy              # its one caller · 1 reference in 1 file
+ApprovalCovers            function  -> HumanRequest        instance (request)  # first parameter · 5 references in 2 files
+ApproveKey                function  -> HumanRequest        static              # its users · 2 references in 2 files
+ApproveRequests           function  -> HumanRequest        static              # pinned · 4 references in 2 files
+AskedWho                  function  -> HumanRequest        instance (request)  # first parameter · 7 references in 3 files
+AskerInWords              function  -> HumanRequest        instance (request)  # first parameter · 2 references in 2 files
+CancelRequest             function  -> HumanRequest        instance (request)  # named in HumanRequest's security · 14 references in 10 files
+CheckedFields             function  -> RequestField        static              # pinned · 1 reference in 1 file
+Clip                      function  -> HumanRequest        static              # its users · 19 references in 2 files
+Closed                    function  -> HumanRequest        instance (request)  # first parameter · 3 references in 1 file
+DoneKey                   function  -> HumanRequest        static              # its users · 1 reference in 1 file
+DueOf                     function  -> HumanRequest        instance (request)  # first parameter · 1 reference in 1 file
+EraseFromRequest          function  -> HumanRequest        instance (request)  # first parameter · 6 references in 3 files
+ExtendRequest             function  -> HumanRequest        instance (request)  # named in HumanRequest's security · 5 references in 2 files
+FieldWords                function  -> RequestField        static              # pinned · 2 references in 1 file
+FieldsOfSchema            function  -> RequestField        static              # pinned · 1 reference in 1 file
+GiveUpOnRequest           function  -> HumanRequest        instance (request)  # named in HumanRequest's security · 2 references in 1 file
+HandlesRequests           policy    -> HumanRequest        policy              # its users · 7 references in 3 files
+IsADigest                 function  -> RequestView         static              # pinned · 1 reference in 1 file
+LateOf                    function  -> HumanRequest        instance (request)  # named in HumanRequest's security · 2 references in 1 file
+LinesOf                   function  -> WaitLine            static              # pinned · 2 references in 1 file
+NameOfPerson              function  -> HumanRequest        static              # pinned · 6 references in 3 files
+OptionTone                function  -> RequestView         static              # pinned · 2 references in 1 file
+OptionsExplained          function  -> RequestView         static              # pinned · 1 reference in 1 file
+OutcomeOf                 function  -> HumanRequest        instance (request)  # first parameter · 20 references in 10 files
+OutsideWho                function  -> HumanRequest        instance (request)  # first parameter · 5 references in 3 files
+PutRequest                function  -> HumanRequest        static              # returns its type · 23 references in 12 files
+RecordAnswer              function  -> HumanRequest        instance (request)  # first parameter · 7 references in 2 files
+RejectKey                 function  -> HumanRequest        static              # its users · 2 references in 2 files
+RemindOf                  function  -> HumanRequest        instance (request)  # first parameter · 1 reference in 1 file
+ReplaceRequest            function  -> HumanRequest        instance (old)      # first parameter · 1 reference in 1 file
+RequestClock              function  -> HumanRequest        static              # its users · 4 references in 2 files
+RequestKindKey            function  -> HumanRequest        static              # its users · 2 references in 2 files
+RequireAskerOrOverseer    function  -> HumanRequest        instance (request)  # first parameter · 4 references in 1 file
+RevokeAnswerLink          function  -> HumanRequest        instance (request)  # first parameter · 1 reference in 1 file
+SendAnswer                function  -> HumanRequest        static              # pinned · 1 reference in 1 file
+SendAnswerByLink          function  -> HumanRequest        static              # pinned · 1 reference in 1 file
+TextOfJson                function  -> RequestField        static              # pinned · 4 references in 3 files
+UseApproval               function  -> HumanRequest        instance (request)  # named in HumanRequest's security · 5 references in 3 files
+ViewByLink                function  -> RequestView         static              # pinned · 10 references in 5 files
+ViewOf                    function  -> HumanRequest        instance (request)  # first parameter · 2 references in 1 file
+ViewRequest               function  -> RequestView         static              # pinned · 12 references in 5 files
+WaitingLines              function  -> WaitLine            static              # pinned · 1 reference in 1 file
+WaitingLinesOf            function  -> WaitLine            static              # pinned · 1 reference in 1 file
+When                      function  -> RequestView         static              # pinned · 4 references in 1 file
+WhyNotCovered             function  -> HumanRequest        instance (request)  # first parameter · 2 references in 1 file
+
+## beside — a workflow stays its own type, in its tracked entity's file
+RequestFlow               workflow  -> HumanRequest        # it tracks HumanRequest; a workflow stays its own type
+RequestWaitFlow           workflow  -> RequestWait         # it tracks RequestWait; a workflow stays its own type
+
+## files — each goes to a file of its own, named after it, beside the one it leaves (the layout: a file is about one thing)
+RequestAnswer             class     -> model/RequestAnswer.osy # from model/Answering.osy
+AnswerDraft               class     -> model/AnswerDraft.osy   # from model/Answering.osy
+AnswerResult              class     -> model/AnswerResult.osy  # from model/Answering.osy
+RequestOutcome            class     -> model/RequestOutcome.osy # from model/Asking.osy
+Requests                  class     -> model/Requests.osy      # from model/Asking.osy
+HumanRequestPut           class     -> model/HumanRequestPut.osy # from model/Events.osy
+HumanRequestAnswered      class     -> model/HumanRequestAnswered.osy # from model/Events.osy
+HumanRequestReminded      class     -> model/HumanRequestReminded.osy # from model/Events.osy
+HumanRequestOverdue       class     -> model/HumanRequestOverdue.osy # from model/Events.osy
+HumanRequestExpired       class     -> model/HumanRequestExpired.osy # from model/Events.osy
+HumanRequestCancelled     class     -> model/HumanRequestCancelled.osy # from model/Events.osy
+HumanRequestRetimed       class     -> model/HumanRequestRetimed.osy # from model/Events.osy
+HumanRequestAnsweredLate  class     -> model/HumanRequestAnsweredLate.osy # from model/Events.osy
+HumanRequestErased        class     -> model/HumanRequestErased.osy # from model/Events.osy
+RequestKind               enum      -> model/RequestKind.osy   # from model/Request.osy
+RequestStatus             enum      -> model/RequestStatus.osy # from model/Request.osy
+AskerKind                 enum      -> model/AskerKind.osy     # from model/Request.osy
+Assurance                 enum      -> model/Assurance.osy     # from model/Request.osy
+LateWhy                   enum      -> model/LateWhy.osy       # from model/Request.osy
+HumanRequest              entity    -> model/HumanRequest.osy  # from model/Request.osy
+AnswerLink                class     -> model/AnswerLink.osy    # from model/Request.osy
+LateAnswer                entity    -> model/LateAnswer.osy    # from model/Request.osy
+GivenAnswer               entity    -> model/GivenAnswer.osy   # from model/Request.osy
+WaitStatus                enum      -> model/WaitStatus.osy    # from model/Request.osy
+RequestWait               entity    -> model/RequestWait.osy   # from model/Request.osy
+RequestOption             class     -> model/RequestOption.osy # from model/Request.osy
+FieldKind                 enum      -> model/FieldKind.osy     # from model/Request.osy
+RequestField              class     -> model/RequestField.osy  # from model/Request.osy
+RequestFact               class     -> model/RequestFact.osy   # from model/Request.osy
+Subject                   class     -> model/Subject.osy       # from model/Request.osy
+NewRequest                class     -> model/NewRequest.osy    # from model/Request.osy
+RequestFlow               workflow  -> model/HumanRequest.osy  # from model/Request.osy
+RequestWaitFlow           workflow  -> model/RequestWait.osy   # from model/Request.osy
+AsksPeople                policy    -> model/AsksPeople.osy    # from model/Setup.osy
+OverseesRequests          policy    -> model/OverseesRequests.osy # from model/Setup.osy
+ErasesRequestRecords      policy    -> model/ErasesRequestRecords.osy # from model/Setup.osy
+RequestsSetup             class     -> model/RequestsSetup.osy # from model/Setup.osy
+RequestWords              class     -> model/RequestWords.osy  # from model/Setup.osy
+RequestRefused            class     -> model/RequestRefused.osy # from model/Setup.osy
+ApprovalNoLongerApplies   class     -> model/ApprovalNoLongerApplies.osy # from model/Setup.osy
+RequestSubject            component -> model/RequestSubject.osy # from model/Sheet.osy
+RequestSheet              component -> model/RequestSheet.osy  # from model/Sheet.osy
+RequestItemDetail         component -> model/RequestItemDetail.osy # from model/Sheet.osy
+RequestSkeleton           component -> model/RequestSkeleton.osy # from model/Sheet.osy
+RequestHead               component -> model/RequestHead.osy   # from model/Sheet.osy
+RequestBody               component -> model/RequestBody.osy   # from model/Sheet.osy
+RequestStep               component -> model/RequestStep.osy   # from model/Sheet.osy
+RequestTime               component -> model/RequestTime.osy   # from model/Sheet.osy
+RequestCovers             component -> model/RequestCovers.osy # from model/Sheet.osy
+RequestWaitsFor           component -> model/RequestWaitsFor.osy # from model/Sheet.osy
+RequestOutcomeBlock       component -> model/RequestOutcomeBlock.osy # from model/Sheet.osy
+RequestLateAnswers        component -> model/RequestLateAnswers.osy # from model/Sheet.osy
+AnswerControls            component -> model/AnswerControls.osy # from model/Sheet.osy
+AnswerField               component -> model/AnswerField.osy   # from model/Sheet.osy
+OptionLine                component -> model/OptionLine.osy    # from model/Sheet.osy
+ExternalAnswer            component -> model/ExternalAnswer.osy # from model/Sheet.osy
+WaitLine                  class     -> model/WaitLine.osy      # from model/Sheet.osy
+WaitingOnPeople           component -> model/WaitingOnPeople.osy # from model/Sheet.osy
+WaitRow                   component -> model/WaitRow.osy       # from model/Sheet.osy
+ApproveManyRequests       component -> model/ApproveManyRequests.osy # from model/Sheet.osy
+LateLine                  class     -> model/LateLine.osy      # from model/View.osy
+RequestView               class     -> model/RequestView.osy   # from model/View.osy
+
+## stays
+AnswerControls            component # a type of its own
+AnswerDraft               class     # a class with behaviour stays its own type
+AnswerField               component # a type of its own
+AnswerLink                class     # kept a type of its own: your `keep` line
+AnswerResult              class     # kept a type of its own: your `keep` line
+ApprovalNoLongerApplies   class     # kept a type of its own: your `keep` line
+ApproveManyRequests       component # a type of its own
+AskerKind                 enum      # an enum keeps its name and place (it may type a stored field)
+AsksPeople                policy    # a virtual or supplied policy is answered by its top-level name; it stays (design §2.3)
+Assurance                 enum      # an enum keeps its name and place (it may type a stored field)
+ErasesRequestRecords      policy    # a virtual or supplied policy is answered by its top-level name; it stays (design §2.3)
+ExternalAnswer            component # a type of its own
+FieldKind                 enum      # an enum keeps its name and place (it may type a stored field)
+GivenAnswer               entity    # a type of its own
+HumanRequest              entity    # a type of its own
+HumanRequestAnswered      class     # its full name is a stored key — every event raised keeps `Osysharp.HumanRequests.HumanRequestAnswered`, and its webhook name is made from it — and no migration line renames one
+HumanRequestAnsweredLate  class     # its full name is a stored key — every event raised keeps `Osysharp.HumanRequests.HumanRequestAnsweredLate`, and its webhook name is made from it — and no migration line renames one
+HumanRequestCancelled     class     # its full name is a stored key — every event raised keeps `Osysharp.HumanRequests.HumanRequestCancelled`, and its webhook name is made from it — and no migration line renames one
+HumanRequestErased        class     # its full name is a stored key — every event raised keeps `Osysharp.HumanRequests.HumanRequestErased`, and its webhook name is made from it — and no migration line renames one
+HumanRequestExpired       class     # its full name is a stored key — every event raised keeps `Osysharp.HumanRequests.HumanRequestExpired`, and its webhook name is made from it — and no migration line renames one
+HumanRequestOverdue       class     # its full name is a stored key — every event raised keeps `Osysharp.HumanRequests.HumanRequestOverdue`, and its webhook name is made from it — and no migration line renames one
+HumanRequestPut           class     # its full name is a stored key — every event raised keeps `Osysharp.HumanRequests.HumanRequestPut`, and its webhook name is made from it — and no migration line renames one
+HumanRequestReminded      class     # its full name is a stored key — every event raised keeps `Osysharp.HumanRequests.HumanRequestReminded`, and its webhook name is made from it — and no migration line renames one
+HumanRequestRetimed       class     # its full name is a stored key — every event raised keeps `Osysharp.HumanRequests.HumanRequestRetimed`, and its webhook name is made from it — and no migration line renames one
+LateAnswer                entity    # a type of its own
+LateLine                  class     # kept a type of its own: your `keep` line
+LateWhy                   enum      # an enum keeps its name and place (it may type a stored field)
+NewRequest                class     # a class with behaviour stays its own type
+OptionLine                component # a type of its own
+OverseesRequests          policy    # a virtual or supplied policy is answered by its top-level name; it stays (design §2.3)
+RequestAnswer             class     # a class with behaviour stays its own type
+RequestBody               component # a type of its own
+RequestCovers             component # a type of its own
+RequestFact               class     # a class with behaviour stays its own type
+RequestField              class     # a class the plan gives members stays its own type
+RequestHead               component # a type of its own
+RequestItemDetail         component # a type of its own
+RequestKind               enum      # an enum keeps its name and place (it may type a stored field)
+RequestLateAnswers        component # a type of its own
+RequestOption             class     # a class with behaviour stays its own type
+RequestOutcome            class     # a class with behaviour stays its own type
+RequestOutcomeBlock       component # a type of its own
+RequestRefused            class     # kept a type of its own: your `keep` line
+RequestSheet              component # a type of its own
+RequestSkeleton           component # a type of its own
+RequestStatus             enum      # an enum keeps its name and place (it may type a stored field)
+RequestStep               component # a type of its own
+RequestSubject            component # a type of its own
+RequestTime               component # a type of its own
+RequestView               class     # a class the plan gives members stays its own type
+RequestWait               entity    # a type of its own
+RequestWaitsFor           component # a type of its own
+RequestWords              class     # a class with behaviour stays its own type
+Requests                  class     # a class with behaviour stays its own type
+RequestsSetup             class     # its full name is a stored key — `Osysharp.HumanRequests.RequestsSetup.<Field>` keys the organization's policy rules and their exceptions — and no migration line renames one
+Subject                   class     # a class with behaviour stays its own type
+WaitLine                  class     # a class the plan gives members stays its own type
+WaitRow                   component # a type of its own
+WaitStatus                enum      # an enum keeps its name and place (it may type a stored field)
+WaitingOnPeople           component # a type of its own
+
+## ties — nothing is guessed: each stays where it is until you pin it
+
+## no home — nothing ties it to one of the folder's types; it stays
+
+## could be instance — its first parameter is its home, but it is published by name, a saga undo calls it, it has overloads, a caller passes null or it is [JudgedFor] a parameter, so it stays static
+
+## could be private — every reference is inside its home; the tool never narrows, a reviewer may (`private <Name>` under "pins")
+AnswerInWords
+Clip
+Closed
+DoneKey
+DueOf
+FieldWords
+LinesOf
+RemindOf
+RequestClock
+RequireAskerOrOverseer
+WhyNotCovered
+
+## internal components — public, and drawn only by the package's own components: --apply writes `internal component` (a public component is the package's surface; draw it from an app, or name it in the package's docs, to keep it public)
+RequestSkeleton           # drawn only by ExternalAnswer, RequestSheet
+RequestHead               # drawn only by ExternalAnswer, RequestSheet
+RequestBody               # drawn only by ExternalAnswer, RequestSheet
+RequestStep               # drawn only by ExternalAnswer, RequestSheet
+RequestTime               # drawn only by ExternalAnswer, RequestSheet
+RequestCovers             # drawn only by RequestSheet
+RequestWaitsFor           # drawn only by RequestSheet
+RequestOutcomeBlock       # drawn only by ExternalAnswer, RequestSheet
+RequestLateAnswers        # drawn only by RequestSheet
+AnswerControls            # drawn only by ExternalAnswer, RequestSheet
+AnswerField               # drawn only by AnswerControls
+OptionLine                # drawn only by AnswerControls
+WaitRow                   # drawn only by WaitingOnPeople
+
+## pins
+pin AnswerByLink -> HumanRequest
+pin ApproveRequests -> HumanRequest
+pin CheckedFields -> RequestField
+pin FieldWords -> RequestField
+pin FieldsOfSchema -> RequestField
+pin IsADigest -> RequestView
+pin LinesOf -> WaitLine
+pin NameOfPerson -> HumanRequest
+pin OptionTone -> RequestView
+pin OptionsExplained -> RequestView
+pin SendAnswer -> HumanRequest
+pin SendAnswerByLink -> HumanRequest
+pin TextOfJson -> RequestField
+pin ViewByLink -> RequestView
+pin ViewRequest -> RequestView
+pin WaitingLines -> WaitLine
+pin WaitingLinesOf -> WaitLine
+pin When -> RequestView
+keep AnswerLink
+keep AnswerResult
+keep ApprovalNoLongerApplies
+keep LateLine
+keep RequestRefused
+private AnswerInWords
+internal AskedWho
+internal AskerInWords
+internal CheckedFields
+private Clip
+internal Closed
+private DoneKey
+internal DueOf
+private FieldWords
+internal FieldsOfSchema
+internal IsADigest
+private LinesOf
+internal NameOfPerson
+internal OptionTone
+internal OptionsExplained
+internal OutsideWho
+internal RemindOf
+private RequestClock
+private RequireAskerOrOverseer
+internal TextOfJson
+internal ViewOf
+internal When
+private WhyNotCovered
+
+## rename list — old name, the tool's proposal, the name it gets. Edit the third column to choose another.
+AcceptRecommendation      request.AcceptRecommendation    request.AcceptRecommendation
+AnswerByLink              HumanRequest.AnswerByLink       HumanRequest.AnswerByLink
+AnswerInWords             request.AnswerInWords           request.AnswerInWords
+AnswerLinkFor             request.AnswerLinkFor           request.NewAnswerLink           # yours
+AnswerRequest             request.AnswerRequest           request.Answer                  # yours
+AnswersRequests           HumanRequest.AnswersRequests    HumanRequest.AnswersRequests
+ApprovalCovers            request.ApprovalCovers          request.ApprovalCovers
+ApproveKey                HumanRequest.ApproveKey         HumanRequest.ApproveKey
+ApproveRequests           HumanRequest.ApproveRequests    HumanRequest.ApproveAll         # yours
+AskedWho                  request.AskedWho                request.AskedWho
+AskerInWords              request.AskerInWords            request.AskerInWords
+CancelRequest             request.CancelRequest           request.CallOff                 # yours
+CheckedFields             RequestField.CheckedFields      RequestField.CheckValues        # yours
+Clip                      HumanRequest.Clip               HumanRequest.Clip
+Closed                    request.Closed                  request.CloseItem               # yours
+DoneKey                   HumanRequest.DoneKey            HumanRequest.DoneKey
+DueOf                     request.DueOf                   request.CountDue                # yours
+EraseFromRequest          request.EraseFromRequest        request.ErasePerson             # yours
+ExtendRequest             request.ExtendRequest           request.Extend                  # yours
+FieldWords                RequestField.FieldWords         RequestField.LabelOf            # needs a name: one word (candidate `Words`); yours
+FieldsOfSchema            RequestField.OfSchema           RequestField.FromSchema         # yours
+GiveUpOnRequest           request.GiveUpOnRequest         request.GiveUp                  # yours
+HandlesRequests           HumanRequest.HandlesRequests    HumanRequest.HandlesRequests
+IsADigest                 RequestView.IsADigest           RequestView.IsADigest
+LateOf                    request.LateOf                  request.MarkOverdue             # yours
+LinesOf                   WaitLine.LinesOf                WaitLine.FromRequests           # needs a name: a lone preposition (`Of`); yours
+NameOfPerson              HumanRequest.NameOfPerson       HumanRequest.PersonName         # yours
+OptionTone                RequestView.OptionTone          RequestView.OptionTone
+OptionsExplained          RequestView.OptionsExplained    RequestView.OptionsExplained
+OutcomeOf                 request.OutcomeOf               request.Outcome                 # yours
+OutsideWho                request.OutsideWho              request.OutsideWho
+PutRequest                HumanRequest.PutRequest         HumanRequest.Put                # yours
+RecordAnswer              request.RecordAnswer            request.RecordAnswer
+RejectKey                 HumanRequest.RejectKey          HumanRequest.RejectKey
+RemindOf                  request.RemindOf                request.Remind                  # yours
+ReplaceRequest            old.ReplaceRequest              old.AskAgain                    # yours
+RequestClock              HumanRequest.RequestClock       HumanRequest.ClockNow           # needs a name: one word (candidate `Clock`); yours
+RequestKindKey            HumanRequest.KindKey            HumanRequest.KindKey
+RequireAskerOrOverseer    request.RequireAskerOrOverseer  request.RequireAskerOrOverseer
+RevokeAnswerLink          request.RevokeAnswerLink        request.RevokeAnswerLinks       # yours
+SendAnswer                HumanRequest.SendAnswer         HumanRequest.SendAnswer
+SendAnswerByLink          HumanRequest.SendAnswerByLink   HumanRequest.SendAnswerByLink
+TextOfJson                RequestField.TextOfJson         RequestField.TextOfJson
+UseApproval               request.UseApproval             request.UseApproval
+ViewByLink                RequestView.ByLink              RequestView.ReadByLink          # yours
+ViewOf                    request.ViewOf                  request.ToView                  # yours
+ViewRequest               RequestView.ViewRequest         RequestView.Read                # needs a name: one word (candidate `Request`); yours
+WaitingLines              WaitLine.WaitingLines           WaitLine.Read                   # yours
+WaitingLinesOf            WaitLine.WaitingLinesOf         WaitLine.ReadFor                # yours
+When                      RequestView.When                RequestView.When
+WhyNotCovered             request.WhyNotCovered           request.WhyNotCovered

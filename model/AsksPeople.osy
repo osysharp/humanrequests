@@ -1,0 +1,7 @@
+namespace Osysharp.HumanRequests;
+
+// What the app says: who may put requests to people, who oversees them, and how they are asked by default.
+
+/// Who may put a request to a person. Nobody, until the app says: `policy AsksPeople => IsStaff;`. A process — a
+/// workflow's body, a timer — asks as the app and is not asked this.
+virtual policy AsksPeople => false;

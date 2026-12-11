@@ -1,0 +1,11 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.WorkQueues;
+
+/// How the person who answered was known. ⚠ Appended, never inserted.
+public enum Assurance {
+  /// They were signed in to the app.
+  [Label("Signed in")] SignedIn,
+  /// They held the link that was sent to them — as sure as their mailbox is theirs.
+  [Label("Held the link")] Link,
+}

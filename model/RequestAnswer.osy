@@ -1,0 +1,37 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.WorkQueues;
+
+// Answering a request — in the app, or through a link — and acting on an approval once, for the version approved.
+
+/// ⭐ WHAT SOMEBODY ANSWERS WITH.
+///
+///     request.Answer(new RequestAnswer { Choice = "refund-in-full" });
+///     request.Answer(RequestAnswer.Reject("The parcel may still turn up — wait until Monday."));
+///     request.Answer(RequestAnswer.Of(new SupplierDetails { VatNumber = "SE556677889901", Employees = 40 }));
+public class RequestAnswer {
+  /// The option chosen, by its key.
+  public string Choice = "";
+  /// What they write beside it — required where the option says so (a no to an approval always says why).
+  public string Comment = "";
+  /// The fields of a request for information, by field key, each as the text typed.
+  public Dictionary<string, string> Values = new Dictionary<string, string>();
+
+  public static RequestAnswer Approve(string comment = "") { return new RequestAnswer { Choice = "approve", Comment = comment }; }
+  public static RequestAnswer Reject(string why) { return new RequestAnswer { Choice = "reject", Comment = why }; }
+  public static RequestAnswer Choose(string key, string comment = "") { return new RequestAnswer { Choice = key, Comment = comment }; }
+  /// A step to take (`RequestKind.OwnerStep`): it was done.
+  public static RequestAnswer Done(string comment = "") { return new RequestAnswer { Choice = "done", Comment = comment }; }
+  /// In words, to a question that offers no options.
+  public static RequestAnswer Say(string words) { return new RequestAnswer { Comment = words }; }
+  /// The fields of a request for information, from the class they were asked for.
+  public static RequestAnswer Of<T>(T details) {
+    var answer = new RequestAnswer();
+    var values = JsonSerializer.Deserialize<Dictionary<string, Json>>(JsonSerializer.Serialize(details));
+    foreach (var key in values.Keys) {
+      var text = values[key].ToString();
+      answer.Values[key] = text.StartsWith("\"") ? RequestField.TextOfJson(text) : text == "null" ? "" : text;
+    }
+    return answer;
+  }
+}

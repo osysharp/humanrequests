@@ -1,0 +1,29 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.WorkQueues;
+using Osysharp.Ui;
+
+/// A step to take: the exact thing to do, where it is done, and how to tell it worked.
+[Composable]
+internal component RequestStep(RequestView view) {
+  render {
+    Stack(gap: 0, borderW: 1, border: Colors.Border, rounded: Radius.Lg, bg: Colors.Surface, label: "The step") {
+      Stack(gap: 1, px: 4, py: 3) {
+        Text("Do this", fontSize: FontSize.Label, color: Colors.TextMuted);
+        Text(view.Step, fontSize: FontSize.Body, fontWeight: FontWeight.Medium, whiteSpace: WhiteSpace.PreWrap, maxW: "62ch");
+      }
+      if (view.StepWhere != "") {
+        Stack(gap: 1, px: 4, py: 3) {
+          Text("Where", fontSize: FontSize.Label, color: Colors.TextMuted);
+          Text(view.StepWhere, fontSize: FontSize.Body);
+        }
+      }
+      if (view.StepCheck != "") {
+        Stack(gap: 1, px: 4, py: 3) {
+          Text("How to tell it worked", fontSize: FontSize.Label, color: Colors.TextMuted);
+          Text(view.StepCheck, fontSize: FontSize.Body, whiteSpace: WhiteSpace.PreWrap, maxW: "62ch");
+        }
+      }
+    }
+  }
+}

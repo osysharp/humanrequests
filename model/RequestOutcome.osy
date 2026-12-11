@@ -1,0 +1,33 @@
+namespace Osysharp.HumanRequests;
+
+// Putting a request to somebody, waiting for the answer, calling it off, giving it more time.
+
+/// ⭐ WHAT CAME BACK — what `Requests.Answer` answers, and `request.Outcome` reads at any time.
+public class RequestOutcome {
+  public Guid Request;
+  public RequestStatus Status = RequestStatus.Open;
+  /// The option chosen, by its key. An approval: "approve" or "reject".
+  public string Choice = "";
+  /// What they wrote beside it.
+  public string Comment = "";
+  /// The fields filled in, as JSON.
+  public string AnswerJson = "";
+  /// Who answered — one of the app's people, or the name somebody outside gave — how they were known, and when.
+  public Guid? By;
+  public string ByName = "";
+  public Assurance? With;
+  public DateTime? At;
+  /// Why it closed with no answer.
+  public string ClosedWhy = "";
+
+  public bool Answered => Status == RequestStatus.Answered;
+  /// An approval that was given.
+  public bool Approved => Status == RequestStatus.Answered && Choice == "approve";
+  /// An approval that was refused: `Comment` says why.
+  public bool Rejected => Status == RequestStatus.Answered && Choice == "reject";
+  /// A step to take that was taken.
+  public bool StepTaken => Status == RequestStatus.Answered && Choice == "done";
+
+  /// The fields of a request for information, as the class they were asked for.
+  public T As<T>() { return JsonSerializer.Deserialize<T>(AnswerJson); }
+}

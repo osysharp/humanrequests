@@ -1,0 +1,110 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.WorkQueues;
+using Osysharp.Ui;
+
+/// ⭐ THE ANSWER, AS THE REQUEST ASKS FOR IT — drawn from what the request offers: a button per option (the one that
+/// says no stands apart, and opens a place to say why), a field per member of the class asked for, or a box to
+/// write in when it offers nothing. `send` is handed the answer; `problem` is what the last try was refused with.
+[Composable]
+internal component AnswerControls(RequestView view, Action<AnswerDraft> send, string problem = "") {
+  List<string> keys = [];
+  List<string> typedIn = [];
+  string comment = "";
+  string choosing = "";
+
+  // What is typed into each field, kept side by side with its key.
+  action Typed(string key, string value) {
+    var at = keys.IndexOf(key);
+    if (at < 0) { keys.Add(key); typedIn.Add(value); }
+    else { typedIn[at] = value; }
+  }
+
+  action Pick(RequestOption option) {
+    if (option.NeedsComment && choosing != option.Key) { choosing = option.Key; return; }
+    send(new AnswerDraft { Choice = option.Key, Comment = comment });
+  }
+  action Back() { choosing = ""; comment = ""; }
+  action SendWords() { send(new AnswerDraft { Comment = comment }); }
+  action SendFields() {
+    send(new AnswerDraft { Comment = comment, Keys = keys, Values = typedIn });
+  }
+
+  render {
+    Stack(gap: 4, label: "Your answer") {
+      if (problem != "") { Alert(problem, tone: Tone.Danger); }
+
+      // ── options: a question, or an approval ──
+      if (view.Options.Count > 0) {
+        if (choosing == "") {
+          // What whoever asked recommends, and why — taken with one press.
+          foreach (var option in view.Options) {
+            if (option.Key == view.RecommendedOption) {
+              Stack(gap: 2, px: 4, py: 3, bg: Colors.Sunken, rounded: Radius.Lg, label: "Recommendation") {
+                Text("Recommended: " + option.Label, fontSize: FontSize.Body, fontWeight: FontWeight.Medium);
+                if (view.RecommendationWhy != "") {
+                  Text(view.RecommendationWhy, fontSize: FontSize.Label, color: Colors.TextSecondary, maxW: "62ch", lineHeight: "1.5", whiteSpace: WhiteSpace.PreWrap);
+                }
+                Row(gap: 2) { Button("Accept recommendation", onPress: () => Pick(option), tone: Tone.Primary); }
+              }
+            }
+          }
+          if (RequestView.OptionsExplained(view)) {
+            // Each option with what it sets going, what speaks for it and against it, and who acts then.
+            Stack(gap: 2, label: "Options") {
+              foreach (var option in view.Options) {
+                Stack(gap: 1, px: 4, py: 3, borderW: 1, border: Colors.Border, rounded: Radius.Lg, label: option.Label) {
+                  Row(gap: 2, align: Align.Center, wrap: Wrapping.Wrap) {
+                    Button(option.Label, onPress: () => Pick(option), tone: option.Grave ? Tone.Ghost : RequestView.OptionTone(view, option));
+                    if (option.Key == view.RecommendedOption) { Badge("Recommended", tone: Tone.Success); }
+                  }
+                  if (option.WhatHappens != "") { OptionLine("What happens", option.WhatHappens); }
+                  if (option.For != "") { OptionLine("For", option.For); }
+                  if (option.Against != "") { OptionLine("Against", option.Against); }
+                  if (option.WhoActs != "") { OptionLine("Who acts", option.WhoActs); }
+                }
+              }
+            }
+          } else {
+            Row(gap: 2, wrap: Wrapping.Wrap, align: Align.Center) {
+              foreach (var option in view.Options) {
+                if (!option.Grave) { Button(option.Label, onPress: () => Pick(option), tone: RequestView.OptionTone(view, option), size: Size.Lg); }
+              }
+              Spacer();
+              foreach (var option in view.Options) {
+                if (option.Grave) { Button(option.Label, onPress: () => Pick(option), tone: Tone.Ghost, size: Size.Lg); }
+              }
+            }
+          }
+        } else {
+          foreach (var option in view.Options) {
+            if (option.Key == choosing) {
+              Stack(gap: 3) {
+                TextAreaField(view.Asks == RequestKind.Approval ? "Why not?" : "A word of explanation", value: comment, rows: 3,
+                              hint: view.Asks == RequestKind.Approval ? view.AskedBy + " reads this, and can do something about it." : "");
+                Row(gap: 2, justify: Justify.End) {
+                  Button("Back", onPress: Back, tone: Tone.Ghost);
+                  Button(option.Label, onPress: () => Pick(option), tone: option.Grave ? Tone.Danger : Tone.Primary, disabled: comment.Trim() == "");
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // ── a question that offers nothing: answered in words ──
+      if (view.Options.Count == 0 && view.Fields.Count == 0) {
+        TextAreaField("Your answer", value: comment, rows: 4);
+        Row(gap: 2, justify: Justify.End) { Button("Send the answer", onPress: SendWords, tone: Tone.Primary, disabled: comment.Trim() == ""); }
+      }
+
+      // ── information: a field per member of the class asked for ──
+      if (view.Fields.Count > 0) {
+        Stack(gap: 4) {
+          foreach (var f in view.Fields) { AnswerField(f, Typed); }
+          Row(gap: 2, justify: Justify.End) { Button("Send", onPress: SendFields, tone: Tone.Primary); }
+        }
+      }
+    }
+  }
+}

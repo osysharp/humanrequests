@@ -1,0 +1,77 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.WorkQueues;
+using Osysharp.Ui;
+
+/// ⭐ THE PAGE SOMEBODY WITH NO ACCOUNT ANSWERS ON. The app gives it a route that takes the link —
+///
+///     [Route("/answer/{link}")] [AllowAnonymous]
+///     component AnswerPage(AnswerLink link) { render { ExternalAnswer(link); } }
+///
+/// — and mails that address when a request is put to somebody outside (`request.NewAnswerLink`). It shows the one request the
+/// link was made for, takes the answer and their name, and says what became of it. A link that does not check out
+/// never reaches it: the platform answers that itself.
+[Composable]
+public component ExternalAnswer(AnswerLink link) {
+  RequestView? view = null;
+  bool loaded = false;
+  string problem = "";
+  string name = "";
+  string said = "";
+  bool kept = false;
+
+  action Load() {
+    try { view = RequestView.ReadByLink(link); } catch (Exception ex) { problem = ex.Message; }
+    loaded = true;
+  }
+  on mount { Load(); }
+
+  action Send(AnswerDraft draft) {
+    problem = "";
+    try {
+      var result = HumanRequest.SendAnswerByLink(link, draft, name);
+      said = result.Said;
+      kept = result.Kept;
+      Load();
+    } catch (Exception ex) { problem = ex.Message; }
+  }
+
+  render {
+    Stack(gap: 0, w: "100%", minH: "100dvh", bg: Colors.Bg, align: Align.Center, px: 4, py: 8, label: "Answer") {
+      Stack(gap: 5, w: "100%", maxW: "640px", bg: Colors.Surface, borderW: 1, border: Colors.Border, rounded: Radius.Lg, px: 6, py: 6) {
+        if (!loaded) { RequestSkeleton(); }
+        if (loaded && view == null) {
+          EmptyState("This request could not be opened", body: problem == "" ? "Try the link in the latest message you were sent." : problem);
+        }
+        if (view != null) {
+          RequestHead(view);
+          if (said != "") {
+            Stack(gap: 2, px: 4, py: 4, bg: Colors.Sunken, rounded: Radius.Lg, label: "Received") {
+              if (!kept) { Done("Sent"); }
+              Text(said, fontSize: FontSize.Subhead, lineHeight: "1.5");
+            }
+          }
+          if (said == "") {
+            RequestBody(view, withSubject: false);
+            if (view.Asks == RequestKind.OwnerStep) { RequestStep(view); }
+            if (view.MayAnswer) {
+              RequestTime(view);
+              Field("Your name", value: name, hint: "Kept with your answer.");
+              AnswerControls(view, Send, problem);
+            } else {
+              RequestOutcomeBlock(view);
+              if (view.Status != RequestStatus.Answered) {
+                Stack(gap: 3) {
+                  Text("You can still send your answer. It will be kept and passed on, and it changes nothing by itself.",
+                       fontSize: FontSize.Label, color: Colors.TextMuted);
+                  Field("Your name", value: name);
+                  AnswerControls(view, Send, problem);
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

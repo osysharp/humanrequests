@@ -1,0 +1,5 @@
+namespace Osysharp.HumanRequests;
+
+/// The link sent to somebody with no account: it opens the one request it was made for, lets its holder answer it,
+/// and nothing else in the app. It works for thirty days, or until `request.RevokeAnswerLinks`.
+public grant AnswerLink for HumanRequest { Expires = TimeSpan.FromDays(30); }

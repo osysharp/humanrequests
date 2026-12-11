@@ -1,0 +1,25 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.WorkQueues;
+
+/// One thing a request may be answered with.
+public class RequestOption {
+  /// What the answer carries (`RequestOutcome.Choice`), and what the person reads on the button.
+  public string Key = "";
+  public string Label = "";
+  /// It says no, or does something that cannot be undone: the form draws it apart from the others.
+  public bool Grave = false;
+  /// Choosing it needs a word of explanation.
+  public bool NeedsComment = false;
+  /// What choosing it sets going, what speaks for it, what it costs, and who does it then — each shown under the
+  /// option, so the person weighs the options and not only their names. "": not said.
+  public string WhatHappens = "";
+  public string For = "";
+  public string Against = "";
+  public string WhoActs = "";
+
+  /// An option whose key is its label in lower case with dashes: `RequestOption.Of("Send a replacement")`.
+  public static RequestOption Of(string label, bool grave = false, bool needsComment = false) {
+    return new RequestOption { Key = label.Trim().ToLower().Replace(" ", "-"), Label = label.Trim(), Grave = grave, NeedsComment = needsComment };
+  }
+}

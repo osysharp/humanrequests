@@ -1,0 +1,21 @@
+namespace Osysharp.HumanRequests;
+
+using Osysharp.WorkQueues;
+
+/// How its time stands, in a line: when it is wanted by, and that late is not closed.
+[Composable]
+internal component RequestTime(RequestView view) {
+  render {
+    if (view.DueAt != null) {
+      Row(gap: 2, align: Align.Center, wrap: Wrapping.Wrap) {
+        if (view.Late) {
+          Icon(Icons.Clock, size: 14, color: Colors.Danger.Text);
+          Text("It was wanted by " + RequestView.When(view.DueAt.Value) + ". It still waits for an answer.", fontSize: FontSize.Label, color: Colors.Danger.Text);
+        } else {
+          Icon(Icons.Clock, size: 14, color: Colors.TextMuted);
+          Text("Wanted by " + RequestView.When(view.DueAt.Value) + ".", fontSize: FontSize.Label, color: Colors.TextMuted);
+        }
+      }
+    }
+  }
+}
