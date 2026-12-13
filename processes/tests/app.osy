@@ -31,7 +31,7 @@ app Staffing {
   use Osysharp.Privacy.Llm@2;
   use Osysharp.Privacy.HumanRequests@2;
   use Osysharp.Mail@1;
-  use Osysharp.Llm@4;
+  use Osysharp.Llm@5;
   use Osysharp.Identity@1;
   use Osysharp.Organizations@1;
   use Osysharp.Organizations.ServicePlans@1;

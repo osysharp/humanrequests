@@ -91,7 +91,7 @@ AgentCast TheFirmsAgents(Hire h) {
 }
 
 void TheAgentsAnswer() {
-  ScriptedAnswer.Stub((model, request) => TheFirmsAgents(Hire.Single()).Answer(model, request));
+  ScriptedModel.AnswerFor.Stub((model, request) => TheFirmsAgents(Hire.Single()).Answer(model, request));
 }
 
 /// Let whatever waits look again: an answered request is carried to what waited for it, the agent's piece goes on,
