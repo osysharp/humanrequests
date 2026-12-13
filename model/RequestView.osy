@@ -99,7 +99,7 @@ public class RequestView {
     }
     foreach (var late in request!.LateAnswers.OrderBy(l => l.At).ToList()) {
       view.LateAnswers.Add(new LateLine {
-        Who = late.By != null ? HumanRequest.PersonName(late.By!) : late.ByName, At = late.At, Why = late.Why.Label,
+        Who = late.By != null ? HumanRequest.ShownName(late.By!) : late.ByName, At = late.At, Why = late.Why.Label,
         Said = late.Choice != "" ? late.Choice + (late.Comment == "" ? "" : " — " + late.Comment) : late.Comment,
       });
     }

@@ -134,8 +134,8 @@ partial entity HumanRequest {
   }
 
   internal string AskedWho() {
-    if (this.EscalatedTo != null) { return PersonName(this.EscalatedTo!); }
-    if (this.To != null) { return PersonName(this.To!); }
+    if (this.EscalatedTo != null) { return ShownName(this.EscalatedTo!); }
+    if (this.To != null) { return ShownName(this.To!); }
     return this.Queue != null ? "the people of " + this.Queue!.Name : "the people who work the queue";
   }
 
@@ -208,7 +208,7 @@ partial entity HumanRequest {
       Step = this.Step, StepWhere = this.StepWhere, StepCheck = this.StepCheck,
       AskedAt = this.ArrivedAt, DueAt = this.DueAt, Late = this.OverdueAt != null && this.Status == RequestStatus.Open,
       Comment = this.Comment, AnsweredAt = this.AnsweredAt, ClosedWhy = this.ClosedWhy, Used = this.ActedAt != null,
-      AnsweredBy = this.AnsweredBy != null ? PersonName(this.AnsweredBy!) : this.AnsweredByName,
+      AnsweredBy = this.AnsweredBy != null ? ShownName(this.AnsweredBy!) : this.AnsweredByName,
     };
     if (this.Status == RequestStatus.Answered) { view.Answer = this.AnswerInWords(view); }
     return view;

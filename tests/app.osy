@@ -7,7 +7,7 @@ app Boatyard {
   tests "**/*.test.osy";
   use Osysharp.HumanRequests@2;
   use Osysharp.WorkQueues@2;
-  use Osysharp.Identity@0;
+  use Osysharp.Identity@1;
   use Osysharp.Organizations@1;
   use Osysharp.Organizations.ServicePlans@1;
   use Osysharp.Presence@1;

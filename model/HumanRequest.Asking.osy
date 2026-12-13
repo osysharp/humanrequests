@@ -85,7 +85,7 @@ partial entity HumanRequest {
       RunItem = inRun?.Item, RunStarter = inRun?.Starter,
       Title = Clip(title, 200), Kind = KindKey(ask.Kind), Asks = ask.Kind, Priority = ask.Priority,
       Requester = asker, Addressee = ask.To,
-      AskedBy = asker, AskedByName = Clip(ask.AskedByName.Trim(), 200), AskedByPerson = asker == null ? "" : Clip(PersonName(asker!), 200),
+      AskedBy = asker, AskedByName = Clip(ask.AskedByName.Trim(), 200), AskedByPerson = asker == null ? "" : Clip(ShownName(asker!), 200),
       AskedByKind = ask.AskedByAgent ? AskerKind.Agent : (me == null || ask.AskedByName.Trim() != "") ? AskerKind.Process : AskerKind.Person,
       To = ask.To, NotBy = ask.NotBy, OutsideName = Clip(ask.OutsideName.Trim(), 200), OutsideEmail = Clip(ask.OutsideEmail.Trim().ToLower(), 200),
       Context = Clip(ask.Context.Trim(), 8000), FactsJson = JsonSerializer.Serialize(ask.Facts),
@@ -132,12 +132,12 @@ partial entity HumanRequest {
     return new RequestOutcome {
       Request = this.Id, Status = this.Status, Choice = this.Choice, Comment = this.Comment,
       AnswerJson = this.AnswerJson ?? "", By = this.AnsweredBy == null ? null : this.AnsweredBy!.Id,
-      ByName = this.AnsweredBy != null ? PersonName(this.AnsweredBy!) : this.AnsweredByName,
+      ByName = this.AnsweredBy != null ? ShownName(this.AnsweredBy!) : this.AnsweredByName,
       With = this.AnsweredWith, At = this.AnsweredAt, ClosedWhy = this.ClosedWhy,
     };
   }
 
-  internal static string PersonName(Principal p) { return p.DisplayName != "" ? p.DisplayName : p.Email; }
+  internal static string ShownName(Principal p) { return p.DisplayName != "" ? p.DisplayName : p.Email; }
 
   /// The text of the link for a request sent to somebody outside — what the app puts in the mail it sends them:
   /// `$"{App.BaseUrl}/answer/{request.NewAnswerLink()}"`. For whoever asked, and whoever oversees requests.

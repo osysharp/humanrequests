@@ -26,7 +26,7 @@ Osysharp.HumanRequests.HandlesRequests -> Osysharp.HumanRequests.HumanRequest.Ha
 Osysharp.HumanRequests.IsADigest -> Osysharp.HumanRequests.RequestView.IsADigest
 Osysharp.HumanRequests.LateOf -> Osysharp.HumanRequests.HumanRequest.MarkOverdue
 Osysharp.HumanRequests.LinesOf -> Osysharp.HumanRequests.WaitLine.FromRequests
-Osysharp.HumanRequests.NameOfPerson -> Osysharp.HumanRequests.HumanRequest.PersonName
+Osysharp.HumanRequests.NameOfPerson -> Osysharp.HumanRequests.HumanRequest.ShownName
 Osysharp.HumanRequests.OptionTone -> Osysharp.HumanRequests.RequestView.OptionTone
 Osysharp.HumanRequests.OptionsExplained -> Osysharp.HumanRequests.RequestView.OptionsExplained
 Osysharp.HumanRequests.OutcomeOf -> Osysharp.HumanRequests.HumanRequest.Outcome

@@ -30,9 +30,9 @@
 //     policy AsksPeople       => IsStaff;      // puts requests to people
 //     policy OverseesRequests => IsLead;       // reads every request, calls one off, gives it more time
 package Osysharp.HumanRequests {
-  version     "2.1.0";
+  version     "2.2.0";
   layout "Osysharp.HumanRequests" members;
-  minPlatform "0.29.3";
+  minPlatform "0.29.4";
   summary     "requests put to people — a question with typed options, an approval bound to the exact version approved, a request for information or a document — from a person, a process or an agent, with a deadline in business hours, reminders and escalation; answered in the app's work queue or, with no account, through a link that opens that one request; the answer comes back typed to whatever waits for it, however long that takes.";
 
   model "model/**/*.osy";
@@ -40,7 +40,7 @@ package Osysharp.HumanRequests {
   // What a person is shown and what they write back are their words: an app maps the level onto its own classification.
   personal Content;
   // Who asked, who is asked, who answered.
-  use Osysharp.Identity@0;
+  use Osysharp.Identity@1;
   // A request is an item of the app's work queues: one inbox, its queues, its promises.
   use Osysharp.WorkQueues@2;
   // The request's own run: its deadline, its reminders, and what waits for the answer.
